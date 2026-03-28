@@ -1,6 +1,6 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useReducer } from "react";
 import { useNavigate } from "react-router-dom";
-import { useUser } from "@/context/UserContext";
 import {
   getOpenRouterApiKey,
   getOpenRouterSelectedModel,
@@ -9,10 +9,10 @@ import {
   setOpenRouterApiKey,
   setOpenRouterSelectedModel,
 } from "@/lib/keyring";
+import { queryKeys } from "@/lib/query-keys";
 import {
   fetchOpenRouterModels,
   verifyOpenRouterApiKey,
-  type OpenRouterModelEntry,
 } from "@/lib/openrouter-models";
 
 type ModelsKeySource = "none" | "stored" | "input";
@@ -38,9 +38,6 @@ type OpenRouterSettingsState = {
   };
   picker: {
     open: boolean;
-    models: OpenRouterModelEntry[];
-    loading: boolean;
-    error: string | null;
   };
 };
 
@@ -55,7 +52,7 @@ const initialState: OpenRouterSettingsState = {
     verifyLoading: false,
     verifyError: null,
   },
-  picker: { open: false, models: [], loading: false, error: null },
+  picker: { open: false },
 };
 
 type Action =
@@ -76,12 +73,6 @@ type Action =
   | { type: "feedback/saving"; saving: boolean }
   | { type: "resetDialog"; open: boolean }
   | { type: "picker/open"; open: boolean }
-  | {
-      type: "picker/models";
-      models: OpenRouterModelEntry[];
-      error: string | null;
-      loading: boolean;
-    }
   | { type: "verify/pending"; pending: boolean }
   | { type: "verify/error"; message: string | null }
   | { type: "verify/success"; key: string }
@@ -109,7 +100,6 @@ function reducer(
           selectedModel: action.selectedModel,
           apiKeyInput: action.apiKeyInput,
         },
-        picker: { ...state.picker, models: [] },
         keyFlow: {
           ...state.keyFlow,
           modelsKeySource: action.modelsKeySource,
@@ -141,7 +131,6 @@ function reducer(
             modelsKeySource: "none",
             verifiedInputKey: null,
           },
-          picker: { ...state.picker, models: [] },
         };
       }
       if (
@@ -157,7 +146,6 @@ function reducer(
             modelsKeySource: "none",
             verifiedInputKey: null,
           },
-          picker: { ...state.picker, models: [] },
         };
       }
       return {
@@ -189,17 +177,7 @@ function reducer(
     case "resetDialog":
       return { ...state, resetDialogOpen: action.open };
     case "picker/open":
-      return { ...state, picker: { ...state.picker, open: action.open } };
-    case "picker/models":
-      return {
-        ...state,
-        picker: {
-          ...state.picker,
-          models: action.models,
-          error: action.error,
-          loading: action.loading,
-        },
-      };
+      return { ...state, picker: { open: action.open } };
     case "verify/pending":
       return {
         ...state,
@@ -252,7 +230,6 @@ function reducer(
           selectedModel: "",
           apiKeyInput: "",
         },
-        picker: { ...state.picker, models: [] },
         keyFlow: {
           ...state.keyFlow,
           modelsKeySource: "none",
@@ -267,10 +244,17 @@ function reducer(
 /** Used only by `OpenRouterSettingsProvider`. UI should call `useOpenRouterSettings` from `OpenRouterSettingsContext`. */
 export function useOpenRouterSettingsState() {
   const navigate = useNavigate();
-  const { refreshApiKeyConfigured } = useUser();
+  const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(reducer, initialState);
 
   const { boot, form, feedback, keyFlow, picker } = state;
+
+  const modelsQuery = useQuery({
+    queryKey: queryKeys.openrouter.models(),
+    queryFn: fetchOpenRouterModels,
+    enabled: picker.open,
+    staleTime: 5 * 60_000,
+  });
 
   const refresh = useCallback(async () => {
     dispatch({ type: "boot/start" });
@@ -284,6 +268,11 @@ export function useOpenRouterSettingsState() {
       const apiKeyInput = trimmedSaved && savedKey ? savedKey : "";
       const modelsKeySource: ModelsKeySource =
         configured && trimmedSaved ? "stored" : "none";
+      queryClient.setQueryData(queryKeys.openrouter.apiKeyConfigured(), configured);
+      queryClient.setQueryData(queryKeys.openrouter.chatCredentials(), {
+        apiKey: savedKey,
+        modelId: model,
+      });
       dispatch({
         type: "boot/done",
         apiKeySaved: configured,
@@ -291,7 +280,6 @@ export function useOpenRouterSettingsState() {
         apiKeyInput,
         modelsKeySource,
       });
-      await refreshApiKeyConfigured();
     } catch (e) {
       dispatch({
         type: "boot/error",
@@ -299,13 +287,14 @@ export function useOpenRouterSettingsState() {
           e instanceof Error ? e.message : "Could not load saved settings.",
       });
     }
-  }, [refreshApiKeyConfigured]);
+  }, [queryClient]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
   function onApiKeyInputChange(value: string) {
+    queryClient.removeQueries({ queryKey: queryKeys.openrouter.models() });
     dispatch({ type: "form/apiKeyInput", value });
   }
 
@@ -336,27 +325,8 @@ export function useOpenRouterSettingsState() {
     }
   }
 
-  async function handleModelPickerOpenChange(open: boolean) {
+  function handleModelPickerOpenChange(open: boolean) {
     dispatch({ type: "picker/open", open });
-    if (!open) return;
-    dispatch({ type: "picker/models", models: [], error: null, loading: true });
-    try {
-      const list = await fetchOpenRouterModels();
-      dispatch({
-        type: "picker/models",
-        models: list,
-        error: null,
-        loading: false,
-      });
-    } catch (err) {
-      dispatch({
-        type: "picker/models",
-        models: [],
-        error:
-          err instanceof Error ? err.message : "Could not load models.",
-        loading: false,
-      });
-    }
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -401,7 +371,7 @@ export function useOpenRouterSettingsState() {
 
       await setOpenRouterSelectedModel(trimmedModel);
 
-      await refreshApiKeyConfigured();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.openrouterRoot });
       navigate("/", { replace: true });
     } catch (err) {
       dispatch({
@@ -438,7 +408,7 @@ export function useOpenRouterSettingsState() {
     try {
       await resetOpenRouterSettings();
       dispatch({ type: "reset/afterKeychainClear" });
-      await refreshApiKeyConfigured();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.openrouterRoot });
       dispatch({
         type: "feedback/saveMessage",
         message: "OpenRouter settings were reset.",
@@ -455,6 +425,15 @@ export function useOpenRouterSettingsState() {
     }
   }
 
+  const models = modelsQuery.data ?? [];
+  const modelsLoading = picker.open && modelsQuery.isLoading;
+  const modelsError =
+    modelsQuery.error instanceof Error
+      ? modelsQuery.error.message
+      : modelsQuery.error
+        ? String(modelsQuery.error)
+        : null;
+
   return {
     loading: boot.loading,
     loadError: boot.error,
@@ -469,9 +448,9 @@ export function useOpenRouterSettingsState() {
     resetDialogOpen: state.resetDialogOpen,
     setResetDialogOpen: (open: boolean) =>
       dispatch({ type: "resetDialog", open }),
-    models: picker.models,
-    modelsLoading: picker.loading,
-    modelsError: picker.error,
+    models,
+    modelsLoading,
+    modelsError,
     modelPickerOpen: picker.open,
     handleModelPickerOpenChange,
     verifyLoading: keyFlow.verifyLoading,

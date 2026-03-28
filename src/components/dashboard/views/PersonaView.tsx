@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useCallback } from "react";
 import {
   MDXEditor,
   headingsPlugin,
@@ -20,6 +21,7 @@ import {
   readTextFileInDocs,
   writeTextFileInDocs,
 } from "@/lib/fs";
+import { queryKeys } from "@/lib/query-keys";
 
 const PERSONA_PATH = "content/persona.md";
 const SAVE_DEBOUNCE_MS = 500;
@@ -35,31 +37,19 @@ The information entered here will be the basis for tailored resume points for va
 `.trim();
 
 export function PersonaView() {
-  const [markdown, setMarkdown] = useState<string | null>(null);
-  const loadedRef = useRef(false);
-  const timerRef = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
+  const { data: markdown, isPending, isError, error } = useQuery({
+    queryKey: queryKeys.persona(PERSONA_PATH),
+    queryFn: async () => {
       await initDirectoriesInDocs();
       await ensureTextFileInDocs(PERSONA_PATH, "");
-      const content = await readTextFileInDocs(PERSONA_PATH);
-      if (!cancelled) {
-        setMarkdown(content);
-        loadedRef.current = true;
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+      return readTextFileInDocs(PERSONA_PATH);
+    },
+  });
 
-  useEffect(() => {
-    return () => {
-      window.clearTimeout(timerRef.current);
-    };
-  }, []);
+  const loadedRef = useRef(false);
+  loadedRef.current = markdown !== undefined;
+
+  const timerRef = useRef<number | undefined>(undefined);
 
   const handleChange = useCallback((value: string) => {
     if (!loadedRef.current) return;
@@ -69,11 +59,19 @@ export function PersonaView() {
     }, SAVE_DEBOUNCE_MS);
   }, []);
 
+  useEffect(() => {
+    return () => window.clearTimeout(timerRef.current);
+  }, []);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {markdown === null ? (
+      {isPending || markdown === undefined ? (
         <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
           Loading...
+        </div>
+      ) : isError ? (
+        <div className="flex flex-1 items-center justify-center px-4 text-center text-sm text-destructive">
+          {error instanceof Error ? error.message : "Could not load persona."}
         </div>
       ) : (
         <MDXEditor

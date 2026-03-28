@@ -1,10 +1,24 @@
+"use client";
+
+import { TailorChatPanel } from "@/components/ai-chat";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@/components/ui/resizable";
+
 export function TailorView() {
   return (
-    <div className="space-y-2">
-      <h1 className="text-lg font-semibold">Create resume for a job</h1>
-      <p className="text-sm text-muted-foreground">
-        Tailor content will go here.
-      </p>
-    </div>
+    <ResizablePanelGroup direction="horizontal">
+      <ResizablePanel className="min-h-0" defaultSize={58} minSize={30}>
+        <div>Your tailoring workspace</div>
+      </ResizablePanel>
+
+      <ResizableHandle />
+
+      <ResizablePanel className="min-h-0" defaultSize={42} minSize={28}>
+        <TailorChatPanel />
+      </ResizablePanel>
+    </ResizablePanelGroup>
   );
 }

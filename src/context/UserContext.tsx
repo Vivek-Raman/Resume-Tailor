@@ -1,13 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
-  useState,
   type ReactNode,
 } from "react";
 
 import { openRouterApiKeyConfigured } from "@/lib/keyring";
+import { queryKeys } from "@/lib/query-keys";
 
 export type UserContextValue = {
   apiKeyConfigured: boolean | null;
@@ -17,21 +17,17 @@ export type UserContextValue = {
 const UserContext = createContext<UserContextValue | undefined>(undefined);
 
 export function UserProvider({ children }: { children: ReactNode }) {
-  const [apiKeyConfigured, setApiKeyConfigured] = useState<boolean | null>(
-    null,
-  );
+  const { data, refetch, isPending } = useQuery({
+    queryKey: queryKeys.openrouter.apiKeyConfigured(),
+    queryFn: openRouterApiKeyConfigured,
+  });
 
   const refreshApiKeyConfigured = useCallback(async () => {
-    const configured = await openRouterApiKeyConfigured();
-    setApiKeyConfigured(configured);
-  }, []);
-
-  useEffect(() => {
-    void refreshApiKeyConfigured();
-  }, [refreshApiKeyConfigured]);
+    await refetch();
+  }, [refetch]);
 
   const value: UserContextValue = {
-    apiKeyConfigured,
+    apiKeyConfigured: isPending ? null : data ?? false,
     refreshApiKeyConfigured,
   };
 

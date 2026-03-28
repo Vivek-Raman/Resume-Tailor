@@ -15,10 +15,16 @@ export function DashboardInsetContent() {
     );
   }
 
+  if (currentView === "tailor") {
+    return (
+      <div className="flex h-svh min-h-0 flex-col">
+        <TailorView />
+      </div>
+    );
+  }
+
   const view = (() => {
     switch (currentView) {
-      case "tailor":
-        return <TailorView />;
       case "":
       default:
         return <HomeView />;

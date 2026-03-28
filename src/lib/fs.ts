@@ -14,6 +14,7 @@ export async function initDirectoriesInDocs() {
   return await Promise.all([
     safeMkdir(`${APP_DOCS_DIR}/content`),
     safeMkdir(`${APP_DOCS_DIR}/template`),
+    safeMkdir(`${APP_DOCS_DIR}/resumes`),
     safeMkdir(`${APP_DOCS_DIR}/db`),
   ]);
 }

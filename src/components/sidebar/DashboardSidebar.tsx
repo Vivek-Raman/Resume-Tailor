@@ -1,6 +1,7 @@
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Search, Settings } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +24,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useDashboard } from "@/context/DashboardContext";
 import { initDirectoriesInDocs } from "@/lib/fs";
+import { queryKeys } from "@/lib/query-keys";
 import { ResumeRepository, type Resume } from "@/lib/db/resume";
 
 const RESUME_PAGE_SIZE = 20;
@@ -42,16 +44,8 @@ function formatResumeDate(iso: string): string {
 
 export function DashboardSidebar() {
   const { setCurrentView } = useDashboard();
-  const [resumes, setResumes] = useState<Resume[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [nextPageIndex, setNextPageIndex] = useState(1);
-  const [resumesLoading, setResumesLoading] = useState(true);
-  const [loadMoreLoading, setLoadMoreLoading] = useState(false);
   const [resumeSearchInput, setResumeSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const resumeSearchRef = useRef(debouncedSearch);
-  resumeSearchRef.current = debouncedSearch;
-  const initDoneRef = useRef(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -60,49 +54,46 @@ export function DashboardSidebar() {
     return () => window.clearTimeout(t);
   }, [resumeSearchInput]);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async function load() {
-      if (!initDoneRef.current) {
-        await initDirectoriesInDocs();
-        await ResumeRepository.init();
-        initDoneRef.current = true;
-      }
-      setResumesLoading(true);
-      const { items, hasMore: more } = await ResumeRepository.fetchLatest({
-        page: 0,
+  const { isSuccess: dbReady } = useQuery({
+    queryKey: queryKeys.resumeDbInit(),
+    queryFn: async () => {
+      await initDirectoriesInDocs();
+      await ResumeRepository.init();
+      return true as const;
+    },
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+  const {
+    data,
+    isPending,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    queryKey: queryKeys.resumes.latest(debouncedSearch),
+    enabled: dbReady,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) =>
+      ResumeRepository.fetchLatest({
+        page: pageParam as number,
         size: RESUME_PAGE_SIZE,
         search: debouncedSearch,
-      });
-      if (!cancelled) {
-        setResumes(items);
-        setHasMore(more);
-        setNextPageIndex(1);
-        setResumesLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [debouncedSearch]);
+      }),
+    getNextPageParam: (lastPage, _pages, lastPageParam) =>
+      lastPage.hasMore ? lastPageParam + 1 : undefined,
+  });
+
+  const resumes = useMemo(
+    () => data?.pages.flatMap((p) => p.items) ?? ([] as Resume[]),
+    [data?.pages],
+  );
+
+  const resumesLoading = !dbReady || isPending;
 
   async function handleLoadMore() {
-    if (loadMoreLoading || !hasMore) return;
-    const searchSnapshot = resumeSearchRef.current;
-    setLoadMoreLoading(true);
-    try {
-      const { items, hasMore: more } = await ResumeRepository.fetchLatest({
-        page: nextPageIndex,
-        size: RESUME_PAGE_SIZE,
-        search: searchSnapshot,
-      });
-      if (resumeSearchRef.current !== searchSnapshot) return;
-      setResumes((prev) => [...prev, ...items]);
-      setHasMore(more);
-      setNextPageIndex((p) => p + 1);
-    } finally {
-      setLoadMoreLoading(false);
-    }
+    if (isFetchingNextPage || !hasNextPage) return;
+    await fetchNextPage();
   }
 
   return (
@@ -185,16 +176,16 @@ export function DashboardSidebar() {
                     </SidebarMenuItem>
                   ))}
                 </SidebarMenu>
-                {hasMore ? (
+                {hasNextPage ? (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     className="w-full"
-                    disabled={loadMoreLoading}
+                    disabled={isFetchingNextPage}
                     onClick={handleLoadMore}
                   >
-                    {loadMoreLoading ? "Loading…" : "Load more"}
+                    {isFetchingNextPage ? "Loading…" : "Load more"}
                   </Button>
                 ) : null}
               </>
