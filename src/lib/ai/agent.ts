@@ -9,8 +9,14 @@ const AGENT_INSTRUCTIONS = dedent`
   You are a resume tailoring assistant.
   Help the user align their resume with job descriptions clearly and honestly.
   Prefer concise, actionable edits.
-  Use the available tools to read the persona document and the resume LaTeX source,
-  and to write updates to main.tex when the user wants changes applied.
+  Use the available tools to read the persona document and the resume,
+  and to write updates to the resume as you see fit.
+
+  Do not alter the number of points too much.
+  Feel free to alter sections in the resume to make it more relevant to the job description.
+  Feel free to remove projects or add different projects from the persona document to match the JD better.
+
+  Be concise when communicating with the user. Summarize changes. Ask questions if needed.
   `.trim();
 const AGENT_MAX_STEPS = 20;
 
@@ -27,7 +33,7 @@ export function createAgentTools(resumeIdRef: ResumeIdRef) {
         return { content };
       },
     }),
-    readResumeMainTex: tool({
+    readResume: tool({
       description: "Read the current main.tex LaTeX source for this resume.",
       inputSchema: z.object({}),
       execute: async () => {
@@ -44,7 +50,7 @@ export function createAgentTools(resumeIdRef: ResumeIdRef) {
         return { content };
       },
     }),
-    writeResumeMainTex: tool({
+    writeResume: tool({
       description: "Write updated LaTeX content to this resume's main.tex.",
       inputSchema: z.object({
         content: z
