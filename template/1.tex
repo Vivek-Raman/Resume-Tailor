@@ -1,20 +1,38 @@
 \documentclass[10pt]{article}
 
+% --- START OF CLASS LOGIC ---
 \usepackage[parfill]{parskip} 
 \usepackage{array} 
 \usepackage{ifthen} 
 \usepackage{graphicx} 
 \usepackage{geometry} 
+\usepackage{enumitem}
 
-\pagestyle{empty} 
+\pagestyle{empty}
 
-\geometry{margin=1.5cm}
+% One bullet style everywhere: plain text (T1), no math symbols — better PDF text extraction / ATS
+\setlist[itemize]{
+  label=\textbullet,
+  leftmargin=1.15em,
+  labelsep=0.45em,
+  itemsep=-0.35em,
+  topsep=0pt,
+  parsep=0pt,
+  partopsep=0pt,
+} 
+
+\geometry{margin=1.2cm}
+
+% --- TECTONIC FONT FIXES & ATS EXTRACTABILITY ---
+\usepackage[T1]{fontenc} 
+\usepackage[charter]{mathdesign} 
 
 \makeatletter
+\renewcommand{\bfdefault}{b} 
 
 % Name and Address Commands
 \newcommand{\name}[1]{\def\@name{#1}} 
-\newcommand{\addressSep}{$\diamond$} 
+\newcommand{\addressSep}{\textbar} 
 
 \let \@addressone \relax
 \let \@addresstwo \relax
@@ -34,17 +52,17 @@
 
 \newcommand{\printaddress}[1]{
     \begingroup
-        \def \\ {\addressSep\ } 
+        \def \\ { \addressSep\ } 
         \centerline{#1} 
     \endgroup
     \par 
-    \smallskip 
+    \vspace{0.15em}
 }
 
 \newcommand{\printname}{
     \begingroup
         \hfil{\MakeUppercase{\huge\bfseries\@name}}\hfil 
-        \bigskip\break 
+        \smallskip\break 
     \endgroup
 }
 
@@ -62,9 +80,9 @@
 \newenvironment{rSection}[1]{ 
     \medskip 
     \MakeUppercase{\textbf{#1}} 
-    \medskip 
+    \smallskip 
     \hrule 
-        \smallskip
+        \vspace{0.2em}
     \begin{list}{}{ 
         \setlength{\leftmargin}{0em} 
     }
@@ -81,76 +99,84 @@
     \textbf{#3} \hfill \textbf{#4} 
     }%
     \smallskip 
-    \begin{list}{$\cdot$}{\leftmargin=1em} 
-        \setlength{\itemsep}{-0.5em} \vspace{-0.5em} 
+    \begin{itemize}
+        \vspace{-0.35em}
 }{
-    \end{list}
+    \end{itemize}
     \vspace{0.5em} 
 }
 
 \newenvironment{rSubsectionSimple}[1]{
     \textbf{\MakeUppercase{#1}}
     \smallskip
-    \begin{list}{}{\leftmargin=0em}
-        \setlength{\itemsep}{-0.5em} \vspace{-0.8em} 
+    \begin{itemize}
+        \vspace{-0.35em}
 }{
-    \end{list}
+    \end{itemize}
     \vspace{0.5em} 
 }
 
 \makeatother
 % --- END OF CLASS LOGIC ---
 
-% Font Choice
-\usepackage[charter]{mathdesign}
 
 % User Info
 \name{Vivek Raman}
-\address{+1 (408)-569-1675 \\ vivek-raman@outlook.com \\ San Jose, CA}
+\address{vivek-raman@outlook.com \\ +1 408 569 1675 \\ San Jose, CA \\ vivekraman.dev}
 
 \begin{document}
 
+% Professional Summary
+\begin{center}
+    Multi-faceted software engineer with 4+ years of experience building scalable systems and innovative AI products. Currently graduating with MS in Computer Science (CGPA 3.81) in Spring 2026; seeking full-time or contract roles starting June 2026.
+\end{center}
+\vspace{-0.5em}
+
 \begin{rSection}{Education}
-    \begin{rSubsection}{San Jose State University}{San Jose, CA}{Master of Science, Computer Science}{August 2024 - PRESENT}
-        \item Tentatively graduating on July 2026.
-    \end{rSubsection}
-
-    \begin{rSubsection}{SRM Institute of Science and Technology}{Chennai, India}{Bachelor of Technology, Computer Science and Engineering}{July 2017 - June 2021}
-        \item Graduated with a CGPA of 3.6.
-        \item Advised the faculty committee on creating the syllabus for the Game Development undergraduate specialisation.
-        \item Conducted 3 public workshops, organized 4 game jams on campus, and managed administrative tasks for a large student research club.
-        \item Secured state government grant of \$10,000 for developing an Augmented Reality app for game-based learning.
+    \begin{rSubsection}{San Jose State University}{San Jose, CA}{Master of Science - M.S. in Computer Science -- CGPA 3.81}{July 2026}
+        \item Related coursework: Cloud Computing, Biometric Security, Parallel Processing, Artificial Intelligence, Machine Learning
     \end{rSubsection}
 \end{rSection}
 
-\begin{rSection}{Professional Experience}
-    \begin{rSubsection}{Quinbay Technologies, a Blibli.com Company}{Bengaluru, India}{Full-Time - Software Development Engineer}{July 2021 - June 2024}
-        \item Developed crucial features to improve the customer and seller experience on the Indonesian e-commerce platform blibli.com, resulting in a 60\% increase in traffic.
-        \item Implemented a comprehensive stock transaction tracking system, identifying undersold inventory and recovering losses worth millions of rupees.
-        \item Migrated the legacy code into a modernized tech stack using Java 17 and Spring Boot, resulting in a 50\% boost to the overall system performance and the platform's ability to handle over 60,000 RPM.
+\begin{rSection}{Relevant Projects}
+    \begin{rSubsection}{Exploring Agentic AI in Scholarly Literature}{August 2025 - Present}{}{}
+        \item Built a GenAI-powered report editing tool with the graduate editorial office at SJSU, automating formatting validation and compliance checks for permit, grants, and disclosures, reducing manual review time by \textasciitilde 70\%.
+        \item Led stakeholder communications independently, ensuring clear alignment and smooth project execution.
+        \item Engineered the platform with React, shadcn, LangGraph, and Tauri, enabling automated text extraction from thesis drafts and generation of publication-ready documents, increasing editorial throughput by 2x.
     \end{rSubsection}
 
-    \begin{rSubsection}{Surje}{Remote - Dallas, TX}{Freelance - Backend Development Engineer}{May 2021 - August 2021}
-        \item Developed the 1-1 consultancy platform with Twilio integration for video conferencing and customer communication and an in-house chat system.
-        \item Architected robust and scalable systems from scratch to manage financial transactions and core business logic.
-        \item Fostered cross-functional collaboration, resulting in the delivery of the pilot product within a 3-week time-frame.
+    \begin{rSubsection}{Personal Finance Management Dashboard}{October 2025 - December 2025}{}{}
+        \item Developed full-stack application code using React, TypeScript, Lambda functions, and DynamoDB, implementing AI-powered expense categorization, reducing manual categorization time through automated classification with user validation workflows.
+        \item Designed and deployed cloud infrastructure using Terraform, provisioning serverless AWS resources including Lambda functions, DynamoDB tables, SQS queues, S3 storage, API Gateway, and Cognito authentication, ensuring scalable, cost-effective architecture.
     \end{rSubsection}
 \end{rSection}
 
-\begin{rSection}{Technical Strengths}
-    \begin{tabular}{@{} >{\bfseries}l @{\hspace{5ex}} l @{}}
-        Programming Languages & Java, JavaScript, Python, C\#, C++ \\
-        Frameworks & Spring Boot, Svelte, Vue, React, Unity \\
-        Databases & PostgreSQL, MongoDB, Redis, Memcached, Apache Solr, H2, Firebase
-    \end{tabular}
+\begin{rSection}{Employment History}
+    \begin{rSubsection}{San Jose State University}{San Jose, CA}{Research Assistant - AI Development}{September 2024 - Present}
+        \item Engineered and deployed a suite of GenAI tools using advanced prompt engineering, intelligent chat assistants and automated study frameworks, resulting in a 25\% increase in engagement metrics across a diverse user base of 200+ learners.
+        \item Acted as a Strategic Technical Consultant to senior faculty, closely working to bridge the gap between traditional curricula and cutting-edge spatial computing and LLM integrations.
+    \end{rSubsection}
+
+    \begin{rSubsection}{Quinbay Technologies - a Blibli.com Company}{Bengaluru, India}{Software Development Engineer}{January 2021 - June 2024}
+        \item Delivered key features to enhance customer and seller experience on the Indonesian e-commerce giant blibli.com, including revamping the offline seller interface and enabling order self-cancellation, increasing site traffic by 60\%.
+        \item Migrated legacy code into a modernized tech stack using Java 17 and Spring Boot, boosting system performance by 50\% and enabling the platform to handle 60,000+ RPM.
+        \item Designated Code Owner for the inventory and order management system, acting as the primary point of contact for technical, product, and executive stakeholders, and ensuring stability for millions of monthly orders across 10,000+ sellers.
+    \end{rSubsection}
 \end{rSection}
 
-\begin{rSection}{Honors and Achievements}
+\begin{rSection}{Technical Skills}
     \begin{itemize}
-        \setlength{\itemsep}{-0.5em}
-        \item Invited to advise the faculty committee on the syllabus creation for the Game Development undergraduate specialization at SRMIST.
-        \item Built a novel AR app for game-based learning that was awarded state government funding of \$10,000 through the TANSEED program.
-        \item Conducted 7 private remote workshops on advanced game development concepts during the COVID-19 pandemic.
+        \item \textbf{AI \& Machine Intelligence:} LangChain, Pydantic AI, OpenAI API, OpenRouter, Tensorflow, Keras, scikit-learn, Pytorch
+        \item \textbf{Languages \& Frameworks:} JavaScript, Java, Python, C\#, C++, C, React, Spring Boot, Electron, Tauri, Vue, Unity 3D
+        \item \textbf{Databases \& Technology:} PostgreSQL, MongoDB, Kubernetes, Kafka, Redis, Memcached, Apache Solr, Firebase
+    \end{itemize}
+\end{rSection}
+
+\begin{rSection}{Notable Accomplishments}
+    \begin{itemize}
+        \item Participated in the Academic Technology Expo 2025 and the San Jose GovAI Coalition Summit 2025 as a panel speaker.
+        \item Co-founded the Innovation Studio at Quinbay, fostering exploration in innovative cutting-edge tech like AI and XR.
+        \item Built an app leveraging Augmented Reality and game-based learning that secured state govt funding of \$10,000, and published an IEEE research paper at the CONIT 2021 conference.
     \end{itemize}
 \end{rSection}
 
