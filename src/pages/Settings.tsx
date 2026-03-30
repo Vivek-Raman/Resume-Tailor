@@ -1,6 +1,7 @@
 import { EditorialPageHeader } from "@/components/EditorialPageHeader";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
+import { AboutSettingsSection } from "@/components/settings/AboutSettingsSection";
 import { ChatsSettingsSection } from "@/components/settings/ChatsSettingsSection";
 import { DebugSettingsSection } from "@/components/settings/DebugSettingsSection";
 import { OpenRouterApiKeySection } from "@/components/settings/OpenRouterApiKeySection";
@@ -57,6 +58,9 @@ function SettingsInner() {
             <TabsTrigger value="debug" className={tabTriggerClass}>
               Debug
             </TabsTrigger>
+            <TabsTrigger value="about" className={tabTriggerClass}>
+              About
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="ai" className="mt-0 outline-none">
@@ -112,6 +116,10 @@ function SettingsInner() {
 
           <TabsContent value="debug" className="mt-0 outline-none">
             <DebugSettingsSection />
+          </TabsContent>
+
+          <TabsContent value="about" className="mt-0 outline-none">
+            <AboutSettingsSection />
           </TabsContent>
         </Tabs>
       </div>

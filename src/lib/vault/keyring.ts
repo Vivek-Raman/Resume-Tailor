@@ -1,20 +1,21 @@
+import { LazyStore } from "@tauri-apps/plugin-store";
 import {
-  getPassword,
-  setPassword,
-  deletePassword,
-} from "tauri-plugin-keyring-api";
-import {
-  KEYRING_SERVICE,
   KEY_OPENROUTER_API_KEY,
   KEY_OPENROUTER_API_KEY_CONFIGURED,
   KEY_OPENROUTER_SELECTED_MODEL,
 } from "./keyring-constants";
 
-export async function getKeyringValue(
-  key: string,
-): Promise<string | null> {
+/** Persisted under the app data directory (see Tauri Store plugin). */
+const store = new LazyStore("openrouter-settings.json", {
+  defaults: {},
+  autoSave: true,
+});
+
+export async function getKeyringValue(key: string): Promise<string | null> {
   try {
-    return await getPassword(KEYRING_SERVICE, key);
+    const v = await store.get<string>(key);
+    if (v === undefined || v === null) return null;
+    return typeof v === "string" ? v : null;
   } catch {
     return null;
   }
@@ -24,12 +25,12 @@ export async function setKeyringValue(
   key: string,
   value: string,
 ): Promise<void> {
-  await setPassword(KEYRING_SERVICE, key, value);
+  await store.set(key, value);
 }
 
 async function deleteKeyringValue(key: string): Promise<void> {
   try {
-    await deletePassword(KEYRING_SERVICE, key);
+    await store.delete(key);
   } catch {
   }
 }

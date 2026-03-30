@@ -136,9 +136,19 @@ export function DashboardSidebar() {
     <Sidebar collapsible="offcanvas">
       <SidebarHeader className="flex min-w-0 w-full flex-row items-center gap-2">
         <SidebarTrigger />
-        <span className="editorial-title min-w-0 flex-1 truncate text-sm leading-tight">
-          Resume Tailor
-        </span>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="editorial-title min-w-0 flex-1 truncate text-sm leading-tight">
+            Resume Tailor
+          </span>
+          {import.meta.env.DEV && (
+            <span
+              className="shrink-0 rounded border border-border bg-muted/60 px-1.5 py-0.5 font-sans text-[10px] font-medium text-muted-foreground"
+              title="Development build"
+            >
+              dev
+            </span>
+          )}
+        </div>
         <Button variant="ghost" size="icon" className="shrink-0" asChild>
           <Link to="/settings" aria-label="Settings">
             <Settings />

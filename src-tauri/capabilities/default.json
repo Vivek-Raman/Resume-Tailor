@@ -25,7 +25,7 @@
         }
       ]
     },
-    "keyring:default",
+    "store:default",
     "fs:default",
     "fs:allow-document-write-recursive",
     "fs:scope-resource-recursive",
