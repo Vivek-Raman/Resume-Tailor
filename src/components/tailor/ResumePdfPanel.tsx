@@ -1,4 +1,5 @@
-import { readFile } from "@tauri-apps/plugin-fs";
+import { save } from "@tauri-apps/plugin-dialog";
+import { readFile, writeFile } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page } from "react-pdf";
@@ -215,17 +216,20 @@ export function ResumePdfPanel() {
   const downloadPdf = useCallback(async () => {
     const resumeId = selectedResume?.id;
     if (resumeId == null) return;
-    const bytes = await readFile(
-      `${APP_DOCS_DIR}/resumes/${resumeId}/main.pdf`,
-    );
-    const blob = new Blob([bytes], { type: "application/pdf" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `resume-${resumeId}.pdf`;
-    a.rel = "noopener";
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const path = await save({
+        title: "Save tailored resume PDF",
+        defaultPath: `resume.pdf`,
+        filters: [{ name: "PDF", extensions: ["pdf"] }],
+      });
+      if (path == null) return;
+      const bytes = await readFile(
+        `${APP_DOCS_DIR}/resumes/${resumeId}/main.pdf`,
+      );
+      await writeFile(path, new Uint8Array(bytes));
+    } catch (e) {
+      notifyError(e instanceof Error ? e.message : String(e));
+    }
   }, [selectedResume?.id]);
 
   const canSaveAsTemplate =

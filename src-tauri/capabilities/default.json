@@ -11,10 +11,18 @@
     {
       "identifier": "opener:allow-open-path",
       "allow": [
-        { "path": "$DOCUMENT/resume-tailor" },
-        { "path": "$DOCUMENT/resume-tailor/**" },
-        { "path": "$DOCUMENT/resume-tailor-dev" },
-        { "path": "$DOCUMENT/resume-tailor-dev/**" }
+        {
+          "path": "$DOCUMENT/resume-tailor"
+        },
+        {
+          "path": "$DOCUMENT/resume-tailor/**"
+        },
+        {
+          "path": "$DOCUMENT/resume-tailor-dev"
+        },
+        {
+          "path": "$DOCUMENT/resume-tailor-dev/**"
+        }
       ]
     },
     "keyring:default",
@@ -23,6 +31,7 @@
     "fs:scope-resource-recursive",
     "fs:allow-read-dir",
     "fs:allow-copy-file",
+    "fs:allow-write-file",
     "sql:default",
     "sql:allow-execute",
     "sql:allow-select",
@@ -36,6 +45,7 @@
           "args": true
         }
       ]
-    }
+    },
+    "dialog:default"
   ]
 }
