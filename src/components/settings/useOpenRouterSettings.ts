@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   getOpenRouterApiKey,
@@ -14,6 +14,7 @@ import {
   fetchOpenRouterModels,
   verifyOpenRouterApiKey,
 } from "@/lib/openrouter-models";
+import { normalizeError, notifyError } from "@/lib/notify-error";
 
 type ModelsKeySource = "none" | "stored" | "input";
 
@@ -249,6 +250,8 @@ export function useOpenRouterSettingsState() {
 
   const { boot, form, feedback, keyFlow, picker } = state;
 
+  const lastModelsErrorToastRef = useRef<string | null>(null);
+
   const modelsQuery = useQuery({
     queryKey: queryKeys.openrouter.models(),
     queryFn: fetchOpenRouterModels,
@@ -281,17 +284,29 @@ export function useOpenRouterSettingsState() {
         modelsKeySource,
       });
     } catch (e) {
-      dispatch({
-        type: "boot/error",
-        message:
-          e instanceof Error ? e.message : "Could not load saved settings.",
-      });
+      const message =
+        e instanceof Error ? e.message : "Could not load saved settings.";
+      dispatch({ type: "boot/error", message });
+      notifyError(message);
     }
   }, [queryClient]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (!picker.open || !modelsQuery.isError) {
+      lastModelsErrorToastRef.current = null;
+      return;
+    }
+    const err = modelsQuery.error;
+    if (!err) return;
+    const msg = normalizeError(err, "Could not load models.");
+    if (lastModelsErrorToastRef.current === msg) return;
+    lastModelsErrorToastRef.current = msg;
+    notifyError(msg);
+  }, [picker.open, modelsQuery.isError, modelsQuery.error]);
 
   function onApiKeyInputChange(value: string) {
     queryClient.removeQueries({ queryKey: queryKeys.openrouter.models() });
@@ -303,10 +318,9 @@ export function useOpenRouterSettingsState() {
     dispatch({ type: "verify/error", message: null });
     dispatch({ type: "feedback/saveMessage", message: null });
     if (!trimmed) {
-      dispatch({
-        type: "verify/error",
-        message: "Enter your API key first.",
-      });
+      const message = "Enter your API key first.";
+      dispatch({ type: "verify/error", message });
+      notifyError(message);
       return;
     }
     dispatch({ type: "verify/pending", pending: true });
@@ -315,11 +329,10 @@ export function useOpenRouterSettingsState() {
       dispatch({ type: "verify/success", key: trimmed });
     } catch (err) {
       dispatch({ type: "verify/resetKeyFlow" });
-      dispatch({
-        type: "verify/error",
-        message:
-          err instanceof Error ? err.message : "Could not verify API key.",
-      });
+      const message =
+        err instanceof Error ? err.message : "Could not verify API key.";
+      dispatch({ type: "verify/error", message });
+      notifyError(message);
     } finally {
       dispatch({ type: "verify/pending", pending: false });
     }
@@ -336,10 +349,9 @@ export function useOpenRouterSettingsState() {
     try {
       const trimmedModel = form.selectedModel.trim();
       if (!trimmedModel) {
-        dispatch({
-          type: "feedback/saveError",
-          message: "Select a model.",
-        });
+        const message = "Select a model.";
+        dispatch({ type: "feedback/saveError", message });
+        notifyError(message);
         return;
       }
 
@@ -351,21 +363,19 @@ export function useOpenRouterSettingsState() {
           keyFlow.verifiedInputKey !== trimmedKey ||
           keyFlow.modelsKeySource !== "input"
         ) {
-          dispatch({
-            type: "feedback/saveError",
-            message: "Verify your API key before saving.",
-          });
+          const message = "Verify your API key before saving.";
+          dispatch({ type: "feedback/saveError", message });
+          notifyError(message);
           return;
         } else {
           await setOpenRouterApiKey(trimmedKey);
           dispatch({ type: "save/keyPersisted" });
         }
       } else if (!form.apiKeySaved) {
-        dispatch({
-          type: "feedback/saveError",
-          message:
-            "Enter and verify an API key, or use a key already saved on this device.",
-        });
+        const message =
+          "Enter and verify an API key, or use a key already saved on this device.";
+        dispatch({ type: "feedback/saveError", message });
+        notifyError(message);
         return;
       }
 
@@ -374,11 +384,10 @@ export function useOpenRouterSettingsState() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.openrouterRoot });
       navigate("/", { replace: true });
     } catch (err) {
-      dispatch({
-        type: "feedback/saveError",
-        message:
-          err instanceof Error ? err.message : "Could not save settings.",
-      });
+      const message =
+        err instanceof Error ? err.message : "Could not save settings.";
+      dispatch({ type: "feedback/saveError", message });
+      notifyError(message);
     } finally {
       dispatch({ type: "feedback/saving", saving: false });
     }
@@ -415,11 +424,10 @@ export function useOpenRouterSettingsState() {
       });
       dispatch({ type: "resetDialog", open: false });
     } catch (err) {
-      dispatch({
-        type: "feedback/saveError",
-        message:
-          err instanceof Error ? err.message : "Could not reset settings.",
-      });
+      const message =
+        err instanceof Error ? err.message : "Could not reset settings.";
+      dispatch({ type: "feedback/saveError", message });
+      notifyError(message);
     } finally {
       dispatch({ type: "feedback/saving", saving: false });
     }

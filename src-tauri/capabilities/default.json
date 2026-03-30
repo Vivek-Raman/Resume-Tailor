@@ -8,12 +8,32 @@
   "permissions": [
     "core:default",
     "opener:default",
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [
+        { "path": "$DOCUMENT/resume-tailor" },
+        { "path": "$DOCUMENT/resume-tailor/**" }
+      ]
+    },
     "keyring:default",
     "fs:default",
     "fs:allow-document-write-recursive",
+    "fs:scope-resource-recursive",
+    "fs:allow-read-dir",
+    "fs:allow-copy-file",
     "sql:default",
     "sql:allow-execute",
     "sql:allow-select",
-    "sql:allow-load"
+    "sql:allow-load",
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [
+        {
+          "name": "bin/tectonic",
+          "sidecar": true,
+          "args": true
+        }
+      ]
+    }
   ]
 }

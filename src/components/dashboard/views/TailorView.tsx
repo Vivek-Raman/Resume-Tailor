@@ -1,12 +1,13 @@
 "use client";
 
-import { TailorChatPanel } from "@/components/ai-chat";
+import { TailorChatPanel } from "@/components/tailor/ai-chat";
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { useDashboard } from "@/context/DashboardContext";
+import { ResumePdfPanel } from "@/components/tailor/ResumePdfPanel";
 
 export function TailorView() {
   const { selectedResume, tailorFreshSessionKey } = useDashboard();
@@ -14,13 +15,7 @@ export function TailorView() {
   return (
     <ResizablePanelGroup direction="horizontal" className="h-full">
       <ResizablePanel className="min-h-0" defaultSize={58} minSize={30}>
-        <div className="text-muted-foreground flex h-full min-h-0 min-w-0 flex-col overflow-y-auto px-5 py-6 text-sm md:px-8">
-          <p className="max-w-prose leading-relaxed">
-            Start a conversation on the right with a job description or ask for
-            bullet rewrites. Structured resume content will show in this panel
-            as the feature grows.
-          </p>
-        </div>
+        <ResumePdfPanel />
       </ResizablePanel>
 
       <ResizableHandle />
@@ -31,10 +26,7 @@ export function TailorView() {
         minSize={28}
       >
         <TailorChatPanel
-          key={
-            selectedResume?.id ??
-            `new-${tailorFreshSessionKey}`
-          }
+          key={selectedResume?.id ?? `new-${tailorFreshSessionKey}`}
         />
       </ResizablePanel>
     </ResizablePanelGroup>

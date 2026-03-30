@@ -7,6 +7,7 @@ import {
 } from "ai";
 import { useMemo } from "react";
 import { createAgent, type CreateAgentOptions } from "./agent";
+import { notifyErrorFromUnknown } from "../notify-error";
 import { getOpenRouterApiKey, getOpenRouterSelectedModel } from "../keyring";
 import { queryKeys } from "../query-keys";
 
@@ -46,6 +47,7 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     initialMessages = [],
     resume,
     experimental_throttle,
+    onError: onUserError,
     ...restChatOptions
   } = chatOptions ?? {};
 
@@ -69,5 +71,9 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     resume,
     experimental_throttle,
     transport,
+    onError: (err) => {
+      notifyErrorFromUnknown(err);
+      onUserError?.(err);
+    },
   });
 }

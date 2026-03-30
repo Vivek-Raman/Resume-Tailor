@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useState,
   type ReactNode,
@@ -15,6 +16,9 @@ export type DashboardContextValue = {
   /** Bumps when starting a fresh tailor session so chat remounts with empty state. */
   tailorFreshSessionKey: number;
   startNewTailorSession: () => void;
+  /** Increments when something (e.g. chat finished) should trigger a PDF rebuild. */
+  pdfRebuildNonce: number;
+  requestPdfRebuild: () => void;
 };
 
 const DashboardContext = createContext<DashboardContextValue | undefined>(
@@ -25,6 +29,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [currentView, setCurrentView] = useState("");
   const [selectedResume, setSelectedResume] = useState<Resume | null>(null);
   const [tailorFreshSessionKey, setTailorFreshSessionKey] = useState(0);
+  const [pdfRebuildNonce, setPdfRebuildNonce] = useState(0);
+
+  const requestPdfRebuild = useCallback(() => {
+    setPdfRebuildNonce((n) => n + 1);
+  }, []);
 
   const startNewTailorSession = () => {
     setSelectedResume(null);
@@ -39,6 +48,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setSelectedResume,
     tailorFreshSessionKey,
     startNewTailorSession,
+    pdfRebuildNonce,
+    requestPdfRebuild,
   };
 
   return (

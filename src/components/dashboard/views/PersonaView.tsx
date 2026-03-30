@@ -21,6 +21,7 @@ import {
   readTextFileInDocs,
   writeTextFileInDocs,
 } from "@/lib/fs";
+import { normalizeError, notifyError } from "@/lib/notify-error";
 import { queryKeys } from "@/lib/query-keys";
 
 const PERSONA_PATH = "content/persona.md";
@@ -50,6 +51,18 @@ export function PersonaView() {
   loadedRef.current = markdown !== undefined;
 
   const timerRef = useRef<number | undefined>(undefined);
+  const lastPersonaErrorToastRef = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!isError || error == null) {
+      lastPersonaErrorToastRef.current = undefined;
+      return;
+    }
+    const msg = normalizeError(error, "Could not load persona.");
+    if (lastPersonaErrorToastRef.current === msg) return;
+    lastPersonaErrorToastRef.current = msg;
+    notifyError(msg);
+  }, [isError, error]);
 
   const handleChange = useCallback((value: string) => {
     if (!loadedRef.current) return;
@@ -66,11 +79,11 @@ export function PersonaView() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {isPending || markdown === undefined ? (
-        <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+        <div className="text-muted-foreground flex flex-1 items-center justify-center text-sm">
           Loading...
         </div>
       ) : isError ? (
-        <div className="flex flex-1 items-center justify-center px-4 text-center text-sm text-destructive">
+        <div className="text-destructive flex flex-1 items-center justify-center px-4 text-center text-sm">
           {error instanceof Error ? error.message : "Could not load persona."}
         </div>
       ) : (

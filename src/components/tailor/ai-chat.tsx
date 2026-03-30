@@ -1,5 +1,3 @@
-"use client";
-
 import {
   Conversation,
   ConversationContent,
@@ -21,8 +19,8 @@ import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/context/DashboardContext";
 import { useAgentChat, type TailorUIMessage } from "@/lib/ai/useAgentChat";
 import { extractCompanyName } from "@/lib/ai/ai-prompt";
+import { useCreateResume } from "@/hooks/useCreateResume";
 import { MessageRepository } from "@/lib/db/message";
-import { ResumeRepository } from "@/lib/db/resume";
 import { getOpenRouterApiKey, getOpenRouterSelectedModel } from "@/lib/keyring";
 import { queryKeys } from "@/lib/query-keys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -103,13 +101,14 @@ type TailorChatInnerProps = {
 };
 
 function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
-  const { messages, sendMessage, status, stop, error, clearError } =
-    useAgentChat({
-      resumeId: resumeId ?? null,
-      initialMessages,
-    });
+  const { messages, sendMessage, status, stop, clearError } = useAgentChat({
+    resumeId: resumeId ?? null,
+    initialMessages,
+  });
 
-  const { selectedResume, setSelectedResume } = useDashboard();
+  const createResume = useCreateResume();
+  const { selectedResume, setSelectedResume, requestPdfRebuild } =
+    useDashboard();
   const queryClient = useQueryClient();
 
   const [input, setInput] = useState("");
@@ -151,19 +150,28 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.messages.byResume(id),
       });
+      requestPdfRebuild();
     })();
-  }, [status, messages, selectedResume?.id, queryClient, setSelectedResume]);
+  }, [
+    status,
+    messages,
+    selectedResume?.id,
+    queryClient,
+    setSelectedResume,
+    requestPdfRebuild,
+  ]);
 
   const handleSubmit = useCallback(
     async (message: PromptInputMessage) => {
       if (!message.text.trim()) return;
       clearError();
+      setInput("");
       if (messages.length === 0 && resumeId == null) {
         setPendingFirstMessage(true);
         try {
           const companyName = await extractCompanyName(message.text);
           const created_at = new Date().toISOString();
-          const newId = await ResumeRepository.create({
+          const newId = await createResume({
             created_at,
             job_summary: message.text,
             company_name: companyName,
@@ -180,14 +188,21 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
         }
       }
       sendMessage({ text: message.text });
-      setInput("");
     },
-    [sendMessage, clearError, messages.length, queryClient, resumeId],
+    [
+      sendMessage,
+      clearError,
+      createResume,
+      messages.length,
+      queryClient,
+      resumeId,
+    ],
   );
 
+  const effectiveStatus = pendingFirstMessage ? "submitted" : status;
+
   const submitDisabled =
-    pendingFirstMessage ||
-    ((status === "ready" || status === "error") && !input.trim());
+    (status === "ready" || status === "error") && !input.trim();
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 px-5 py-4 md:px-6">
@@ -235,12 +250,6 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
         <ConversationScrollButton />
       </Conversation>
 
-      {error && (
-        <div className="border-border/60 border-t bg-destructive/10 px-5 py-2 text-destructive text-xs md:px-6">
-          {error.message}
-        </div>
-      )}
-
       <div>
         <PromptInput
           className="border-0 shadow-none"
@@ -257,8 +266,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
                 e.key !== "Enter" ||
                 !(e.metaKey || e.ctrlKey) ||
                 !input.trim() ||
-                pendingFirstMessage ||
-                (status !== "ready" && status !== "error")
+                (effectiveStatus !== "ready" && effectiveStatus !== "error")
               ) {
                 return;
               }
@@ -268,10 +276,12 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
           />
           <PromptInputSubmit
             disabled={
-              submitDisabled && status !== "submitted" && status !== "streaming"
+              submitDisabled &&
+              effectiveStatus !== "submitted" &&
+              effectiveStatus !== "streaming"
             }
             onStop={() => void stop()}
-            status={status}
+            status={effectiveStatus}
           />
         </PromptInput>
       </div>

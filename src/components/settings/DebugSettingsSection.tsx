@@ -1,8 +1,12 @@
+import { openPath } from "@tauri-apps/plugin-opener";
+import { FolderOpen } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { runDebugSql } from "@/lib/db/debug-sql";
+import { notifyError } from "@/lib/notify-error";
+import { APP_DOCS_DIR, initDirectoriesInDocs } from "@/lib/fs";
 
 const SQL_LIST_TABLES = `SELECT name FROM sqlite_master WHERE type='table';`;
 
@@ -15,6 +19,23 @@ export function DebugSettingsSection() {
   const [output, setOutput] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [openingDocs, setOpeningDocs] = useState(false);
+  const [openDocsError, setOpenDocsError] = useState<string | null>(null);
+
+  const openDocsFolder = useCallback(async () => {
+    setOpenDocsError(null);
+    setOpeningDocs(true);
+    try {
+      await initDirectoriesInDocs();
+      await openPath(APP_DOCS_DIR);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      setOpenDocsError(message);
+      notifyError(message);
+    } finally {
+      setOpeningDocs(false);
+    }
+  }, []);
 
   const run = useCallback(async () => {
     setError(null);
@@ -37,7 +58,9 @@ export function DebugSettingsSection() {
         );
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      notifyError(message);
     } finally {
       setBusy(false);
     }
@@ -54,6 +77,31 @@ export function DebugSettingsSection() {
         SQLite against the local app database (Tauri desktop only). One
         statement per run.
       </p>
+      <div className="space-y-2">
+        <p className="text-muted-foreground text-[0.65rem] font-medium tracking-[0.2em] uppercase">
+          Filesystem
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-fit font-normal"
+            disabled={openingDocs}
+            onClick={() => void openDocsFolder()}
+          >
+            <FolderOpen className="size-4" aria-hidden />
+            {openingDocs ? "Opening…" : "Show app documents folder"}
+          </Button>
+          <p className="text-muted-foreground max-w-xl text-xs leading-relaxed">
+            Opens <span className="font-mono">{APP_DOCS_DIR}</span> in the
+            system file manager.
+          </p>
+        </div>
+        {openDocsError ? (
+          <p className="text-destructive text-sm">{openDocsError}</p>
+        ) : null}
+      </div>
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"

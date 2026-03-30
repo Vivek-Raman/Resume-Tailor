@@ -35,5 +35,9 @@ export function createAgent(
     instructions: AGENT_INSTRUCTIONS,
     tools: createAgentTools(),
     stopWhen: stepCountIs(AGENT_MAX_STEPS),
+    headers: {
+      "X-Title": "Resume Tailor",
+      Referer: "https://resumetailor.vivekraman.dev/",
+    },
   });
 }

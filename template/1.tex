@@ -1,0 +1,157 @@
+\documentclass[10pt]{article}
+
+\usepackage[parfill]{parskip} 
+\usepackage{array} 
+\usepackage{ifthen} 
+\usepackage{graphicx} 
+\usepackage{geometry} 
+
+\pagestyle{empty} 
+
+\geometry{margin=1.5cm}
+
+\makeatletter
+
+% Name and Address Commands
+\newcommand{\name}[1]{\def\@name{#1}} 
+\newcommand{\addressSep}{$\diamond$} 
+
+\let \@addressone \relax
+\let \@addresstwo \relax
+\let \@addressthree \relax
+
+\newcommand{\address}[1]{
+    \@ifundefined{@addressone}{
+        \def \@addressone {#1}
+    }{
+        \@ifundefined{@addresstwo}{
+            \def \@addresstwo {#1}
+        }{
+            \def \@addressthree {#1}
+        }%
+    }
+}
+
+\newcommand{\printaddress}[1]{
+    \begingroup
+        \def \\ {\addressSep\ } 
+        \centerline{#1} 
+    \endgroup
+    \par 
+    \smallskip 
+}
+
+\newcommand{\printname}{
+    \begingroup
+        \hfil{\MakeUppercase{\huge\bfseries\@name}}\hfil 
+        \bigskip\break 
+    \endgroup
+}
+
+% Automatic Name & Address Header
+\let\ori@document=\document
+\renewcommand{\document}{
+    \ori@document  
+    \printname 
+    \@ifundefined{@addressone}{}{\printaddress{\@addressone}} 
+    \@ifundefined{@addresstwo}{}{\printaddress{\@addresstwo}} 
+    \@ifundefined{@addressthree}{}{\printaddress{\@addressthree}} 
+}
+
+% Section Formatting
+\newenvironment{rSection}[1]{ 
+    \medskip 
+    \MakeUppercase{\textbf{#1}} 
+    \medskip 
+    \hrule 
+        \smallskip
+    \begin{list}{}{ 
+        \setlength{\leftmargin}{0em} 
+    }
+    \item[] 
+}{
+    \end{list}
+}
+
+% Subsection Formatting
+\newenvironment{rSubsection}[4]{ 
+    \textbf{\MakeUppercase{#1}} \hfill \textbf{#2} 
+    \ifthenelse{\equal{#3}{}}{}{ 
+    \\ 
+    \textbf{#3} \hfill \textbf{#4} 
+    }%
+    \smallskip 
+    \begin{list}{$\cdot$}{\leftmargin=1em} 
+        \setlength{\itemsep}{-0.5em} \vspace{-0.5em} 
+}{
+    \end{list}
+    \vspace{0.5em} 
+}
+
+\newenvironment{rSubsectionSimple}[1]{
+    \textbf{\MakeUppercase{#1}}
+    \smallskip
+    \begin{list}{}{\leftmargin=0em}
+        \setlength{\itemsep}{-0.5em} \vspace{-0.8em} 
+}{
+    \end{list}
+    \vspace{0.5em} 
+}
+
+\makeatother
+% --- END OF CLASS LOGIC ---
+
+% Font Choice
+\usepackage[charter]{mathdesign}
+
+% User Info
+\name{Vivek Raman}
+\address{+1 (408)-569-1675 \\ vivek-raman@outlook.com \\ San Jose, CA}
+
+\begin{document}
+
+\begin{rSection}{Education}
+    \begin{rSubsection}{San Jose State University}{San Jose, CA}{Master of Science, Computer Science}{August 2024 - PRESENT}
+        \item Tentatively graduating on July 2026.
+    \end{rSubsection}
+
+    \begin{rSubsection}{SRM Institute of Science and Technology}{Chennai, India}{Bachelor of Technology, Computer Science and Engineering}{July 2017 - June 2021}
+        \item Graduated with a CGPA of 3.6.
+        \item Advised the faculty committee on creating the syllabus for the Game Development undergraduate specialisation.
+        \item Conducted 3 public workshops, organized 4 game jams on campus, and managed administrative tasks for a large student research club.
+        \item Secured state government grant of \$10,000 for developing an Augmented Reality app for game-based learning.
+    \end{rSubsection}
+\end{rSection}
+
+\begin{rSection}{Professional Experience}
+    \begin{rSubsection}{Quinbay Technologies, a Blibli.com Company}{Bengaluru, India}{Full-Time - Software Development Engineer}{July 2021 - June 2024}
+        \item Developed crucial features to improve the customer and seller experience on the Indonesian e-commerce platform blibli.com, resulting in a 60\% increase in traffic.
+        \item Implemented a comprehensive stock transaction tracking system, identifying undersold inventory and recovering losses worth millions of rupees.
+        \item Migrated the legacy code into a modernized tech stack using Java 17 and Spring Boot, resulting in a 50\% boost to the overall system performance and the platform's ability to handle over 60,000 RPM.
+    \end{rSubsection}
+
+    \begin{rSubsection}{Surje}{Remote - Dallas, TX}{Freelance - Backend Development Engineer}{May 2021 - August 2021}
+        \item Developed the 1-1 consultancy platform with Twilio integration for video conferencing and customer communication and an in-house chat system.
+        \item Architected robust and scalable systems from scratch to manage financial transactions and core business logic.
+        \item Fostered cross-functional collaboration, resulting in the delivery of the pilot product within a 3-week time-frame.
+    \end{rSubsection}
+\end{rSection}
+
+\begin{rSection}{Technical Strengths}
+    \begin{tabular}{@{} >{\bfseries}l @{\hspace{5ex}} l @{}}
+        Programming Languages & Java, JavaScript, Python, C\#, C++ \\
+        Frameworks & Spring Boot, Svelte, Vue, React, Unity \\
+        Databases & PostgreSQL, MongoDB, Redis, Memcached, Apache Solr, H2, Firebase
+    \end{tabular}
+\end{rSection}
+
+\begin{rSection}{Honors and Achievements}
+    \begin{itemize}
+        \setlength{\itemsep}{-0.5em}
+        \item Invited to advise the faculty committee on the syllabus creation for the Game Development undergraduate specialization at SRMIST.
+        \item Built a novel AR app for game-based learning that was awarded state government funding of \$10,000 through the TANSEED program.
+        \item Conducted 7 private remote workshops on advanced game development concepts during the COVID-19 pandemic.
+    \end{itemize}
+\end{rSection}
+
+\end{document}
