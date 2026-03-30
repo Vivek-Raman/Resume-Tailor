@@ -3,6 +3,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useMemo,
   type ReactNode,
 } from "react";
 
@@ -26,10 +27,15 @@ export function UserProvider({ children }: { children: ReactNode }) {
     await refetch();
   }, [refetch]);
 
-  const value: UserContextValue = {
-    apiKeyConfigured: isPending ? null : data ?? false,
-    refreshApiKeyConfigured,
-  };
+  const apiKeyConfigured = isPending ? null : (data ?? false);
+
+  const value = useMemo<UserContextValue>(
+    () => ({
+      apiKeyConfigured,
+      refreshApiKeyConfigured,
+    }),
+    [apiKeyConfigured, refreshApiKeyConfigured],
+  );
 
   return (
     <UserContext.Provider value={value}>{children}</UserContext.Provider>

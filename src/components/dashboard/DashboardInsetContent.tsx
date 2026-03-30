@@ -1,39 +1,38 @@
+import { lazy, Suspense } from "react";
+
 import { useDashboard } from "@/context/DashboardContext";
 
 import { HomeView } from "./views/HomeView";
-import { PersonaView } from "./views/PersonaView";
-import { TailorView } from "./views/TailorView";
+
+const PersonaView = lazy(() =>
+  import("./views/PersonaView").then((m) => ({ default: m.PersonaView })),
+);
+const TailorView = lazy(() =>
+  import("./views/TailorView").then((m) => ({ default: m.TailorView })),
+);
+
+function DashboardViewFallback() {
+  return (
+    <div className="text-muted-foreground flex min-h-0 flex-1 items-center justify-center text-sm">
+      Loading…
+    </div>
+  );
+}
 
 export function DashboardInsetContent() {
   const { currentView } = useDashboard();
 
-  if (currentView === "persona") {
-    return (
-      <div className="flex h-svh min-h-0 flex-col">
-        <PersonaView />
-      </div>
-    );
-  }
-
-  if (currentView === "tailor") {
-    return (
-      <div className="flex h-svh min-h-0 flex-col">
-        <TailorView />
-      </div>
-    );
-  }
-
-  const view = (() => {
-    switch (currentView) {
-      case "":
-      default:
-        return <HomeView />;
-    }
-  })();
-
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 py-10 md:px-10 md:py-16">
-      {view}
+    <div className="flex h-svh min-h-0 flex-col">
+      <Suspense fallback={<DashboardViewFallback />}>
+        {currentView === "persona" ? (
+          <PersonaView />
+        ) : currentView === "tailor" ? (
+          <TailorView />
+        ) : (
+          <HomeView />
+        )}
+      </Suspense>
     </div>
   );
 }

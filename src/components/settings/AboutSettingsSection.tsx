@@ -1,4 +1,9 @@
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { ExternalLink } from "lucide-react";
+
 import packageJson from "../../../package.json";
+
+const AUTHOR_SITE = "https://vivekraman.dev?utm_source=resume-tailor";
 
 export function AboutSettingsSection() {
   return (
@@ -19,12 +24,15 @@ export function AboutSettingsSection() {
           Author
         </p>
         <a
-          href="https://vivekraman.dev"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-foreground text-sm underline-offset-4 hover:underline"
+          href={AUTHOR_SITE}
+          className="text-foreground inline-flex items-center gap-1.5 text-sm underline-offset-4 hover:underline"
+          onClick={(e) => {
+            e.preventDefault();
+            void openUrl(AUTHOR_SITE);
+          }}
         >
           vivekraman.dev
+          <ExternalLink className="size-3.5 shrink-0 opacity-70" aria-hidden />
         </a>
       </div>
     </div>

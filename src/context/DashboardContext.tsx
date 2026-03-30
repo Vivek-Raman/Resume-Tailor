@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
@@ -35,22 +36,32 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setPdfRebuildNonce((n) => n + 1);
   }, []);
 
-  const startNewTailorSession = () => {
+  const startNewTailorSession = useCallback(() => {
     setSelectedResume(null);
     setTailorFreshSessionKey((k) => k + 1);
     setCurrentView("tailor");
-  };
+  }, []);
 
-  const value: DashboardContextValue = {
-    currentView,
-    setCurrentView,
-    selectedResume,
-    setSelectedResume,
-    tailorFreshSessionKey,
-    startNewTailorSession,
-    pdfRebuildNonce,
-    requestPdfRebuild,
-  };
+  const value = useMemo<DashboardContextValue>(
+    () => ({
+      currentView,
+      setCurrentView,
+      selectedResume,
+      setSelectedResume,
+      tailorFreshSessionKey,
+      startNewTailorSession,
+      pdfRebuildNonce,
+      requestPdfRebuild,
+    }),
+    [
+      currentView,
+      selectedResume,
+      tailorFreshSessionKey,
+      pdfRebuildNonce,
+      startNewTailorSession,
+      requestPdfRebuild,
+    ],
+  );
 
   return (
     <DashboardContext.Provider value={value}>

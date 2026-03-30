@@ -37,6 +37,37 @@ Enter your details here. Be sure to include:
 The information entered here will be the basis for tailored resume points for various job applications.
 `.trim();
 
+function PersonaToolbar() {
+  return (
+    <>
+      <UndoRedo />
+      <Separator />
+      <BoldItalicUnderlineToggles />
+      <Separator />
+      <BlockTypeSelect />
+      <Separator />
+      <ListsToggle />
+      <Separator />
+      <InsertThematicBreak />
+    </>
+  );
+}
+
+function personaToolbarContents() {
+  return <PersonaToolbar />;
+}
+
+const personaEditorPlugins = [
+  toolbarPlugin({
+    toolbarContents: personaToolbarContents,
+  }),
+  headingsPlugin(),
+  listsPlugin(),
+  quotePlugin(),
+  thematicBreakPlugin(),
+  markdownShortcutPlugin(),
+];
+
 export function PersonaView() {
   const { data: markdown, isPending, isError, error } = useQuery({
     queryKey: queryKeys.persona(PERSONA_PATH),
@@ -93,28 +124,7 @@ export function PersonaView() {
           markdown={markdown}
           placeholder={PERSONA_PLACEHOLDER}
           onChange={handleChange}
-          plugins={[
-            toolbarPlugin({
-              toolbarContents: () => (
-                <>
-                  <UndoRedo />
-                  <Separator />
-                  <BoldItalicUnderlineToggles />
-                  <Separator />
-                  <BlockTypeSelect />
-                  <Separator />
-                  <ListsToggle />
-                  <Separator />
-                  <InsertThematicBreak />
-                </>
-              ),
-            }),
-            headingsPlugin(),
-            listsPlugin(),
-            quotePlugin(),
-            thematicBreakPlugin(),
-            markdownShortcutPlugin(),
-          ]}
+          plugins={personaEditorPlugins}
         />
       )}
     </div>
