@@ -5,7 +5,7 @@ import {
   type ChatInit,
   type InferAgentUIMessage,
 } from "ai";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { createAgent, type CreateAgentOptions } from "./agent";
 import { notifyErrorFromUnknown } from "@/lib/notify-error";
 import {
@@ -19,7 +19,7 @@ export type TailorUIMessage = InferAgentUIMessage<TailorAgent>;
 
 export type UseAgentChatOptions = Omit<
   CreateAgentOptions,
-  "apiKey" | "modelId" | "resumeId"
+  "apiKey" | "modelId" | "resumeIdRef"
 > &
   Omit<ChatInit<TailorUIMessage>, "transport"> & {
     experimental_throttle?: number;
@@ -28,6 +28,8 @@ export type UseAgentChatOptions = Omit<
     resumeId?: number | null;
     /** Initial messages to hydrate (e.g. from DB). */
     initialMessages?: TailorUIMessage[];
+    /** When this changes (e.g. new tailor session), agent resume scope resets. */
+    tailorFreshSessionKey?: number;
   };
 
 export function useAgentChat(chatOptions?: UseAgentChatOptions) {
@@ -52,8 +54,21 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     experimental_throttle,
     onError: onUserError,
     messages: messagesFromOptions,
+    tailorFreshSessionKey,
     ...restChatOptions
   } = chatOptions ?? {};
+
+  const resumeIdRef = useRef(0);
+
+  useEffect(() => {
+    resumeIdRef.current = 0;
+  }, [tailorFreshSessionKey]);
+
+  useEffect(() => {
+    if (resumeId != null) {
+      resumeIdRef.current = resumeId;
+    }
+  }, [resumeId]);
 
   const transport = useMemo(
     () =>
@@ -61,15 +76,15 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
         agent: createAgent({
           apiKey: apiKey || "",
           modelId: modelId || "",
-          resumeId: resumeId ?? 0,
+          resumeIdRef,
         }),
       }),
-    [apiKey, modelId, resumeId],
+    [apiKey, modelId],
   );
 
   const chatId = resumeId != null ? `tailor-${resumeId}` : "tailor-new";
 
-  return useChat<TailorUIMessage>({
+  const chat = useChat<TailorUIMessage>({
     ...restChatOptions,
     id: chatId,
     messages: messagesFromOptions ?? initialMessages,
@@ -81,4 +96,6 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
       onUserError?.(err);
     },
   });
+
+  return { ...chat, resumeIdRef };
 }

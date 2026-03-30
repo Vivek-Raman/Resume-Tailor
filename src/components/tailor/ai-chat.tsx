@@ -101,14 +101,20 @@ type TailorChatInnerProps = {
 };
 
 function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
-  const { messages, sendMessage, status, stop, clearError } = useAgentChat({
-    resumeId: resumeId ?? null,
-    initialMessages,
-  });
+  const {
+    tailorFreshSessionKey,
+    selectedResume,
+    setSelectedResume,
+    requestPdfRebuild,
+  } = useDashboard();
+  const { messages, sendMessage, status, stop, clearError, resumeIdRef } =
+    useAgentChat({
+      resumeId: resumeId ?? null,
+      initialMessages,
+      tailorFreshSessionKey,
+    });
 
   const createResume = useCreateResume();
-  const { selectedResume, setSelectedResume, requestPdfRebuild } =
-    useDashboard();
   const queryClient = useQueryClient();
 
   const [input, setInput] = useState("");
@@ -176,6 +182,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
             job_summary: message.text,
             company_name: companyName,
           });
+          resumeIdRef.current = newId;
           pendingResumeIdRef.current = newId;
           pendingResumeMetaRef.current = {
             created_at,
@@ -187,7 +194,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
           setPendingFirstMessage(false);
         }
       }
-      sendMessage({ text: message.text });
+      return sendMessage({ text: message.text });
     },
     [
       sendMessage,
@@ -196,6 +203,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
       messages.length,
       queryClient,
       resumeId,
+      resumeIdRef,
     ],
   );
 

@@ -14,7 +14,10 @@ const AGENT_INSTRUCTIONS = dedent`
   `.trim();
 const AGENT_MAX_STEPS = 20;
 
-export function createAgentTools(resumeId: number) {
+/** Tools read `resumeId` at execute time so the first request uses the id created just before send. */
+export type ResumeIdRef = { current: number };
+
+export function createAgentTools(resumeIdRef: ResumeIdRef) {
   return {
     readPersona: tool({
       description: "Read the user's persona/background document (persona.md).",
@@ -28,6 +31,13 @@ export function createAgentTools(resumeId: number) {
       description: "Read the current main.tex LaTeX source for this resume.",
       inputSchema: z.object({}),
       execute: async () => {
+        const resumeId = resumeIdRef.current;
+        if (resumeId < 1) {
+          return {
+            error:
+              "No resume is selected. Create or pick a resume before tailoring.",
+          };
+        }
         const content = await readTextFileInDocs(
           `resumes/${resumeId}/main.tex`,
         );
@@ -42,6 +52,13 @@ export function createAgentTools(resumeId: number) {
           .describe("The full LaTeX content to write to main.tex"),
       }),
       execute: async ({ content }) => {
+        const resumeId = resumeIdRef.current;
+        if (resumeId < 1) {
+          return {
+            error:
+              "No resume is selected. Create or pick a resume before tailoring.",
+          };
+        }
         await writeTextFileInDocs(`resumes/${resumeId}/main.tex`, content);
         return { success: true as const };
       },
@@ -52,7 +69,7 @@ export function createAgentTools(resumeId: number) {
 export type CreateAgentOptions = {
   apiKey: string;
   modelId: string;
-  resumeId: number;
+  resumeIdRef: ResumeIdRef;
 };
 
 export function createAgent(options: CreateAgentOptions) {
@@ -67,7 +84,7 @@ export function createAgent(options: CreateAgentOptions) {
     id: AGENT_ID,
     model: provider.chat(options.modelId),
     instructions: AGENT_INSTRUCTIONS,
-    tools: createAgentTools(options.resumeId),
+    tools: createAgentTools(options.resumeIdRef),
     stopWhen: stepCountIs(AGENT_MAX_STEPS),
     headers: {
       "X-Title": "Resume Tailor",
