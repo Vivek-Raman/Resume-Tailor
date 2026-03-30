@@ -22,8 +22,9 @@ export async function extractCompanyName(message: string) {
   const provider = createOpenRouter({
     apiKey: trimmedKey,
     headers: {
-      "X-Title": "Resume Tailor",
-      Referer: "https://resumetailor.vivekraman.dev/",
+      "HTTP-Referer": "https://resumetailor.vivekraman.dev/",
+      "X-OpenRouter-Title": "Resume Tailor",
+      "X-OpenRouter-Categories": "writing-assistant",
     },
   });
   const model = provider.chat(trimmedModel);
@@ -48,6 +49,11 @@ export async function extractCompanyName(message: string) {
         ],
       },
     ],
+    headers: {
+      "HTTP-Referer": "https://resumetailor.vivekraman.dev/",
+      "X-OpenRouter-Title": "Resume Tailor",
+      "X-OpenRouter-Categories": "writing-assistant",
+    },
   });
   return (response.content[response.content.length - 1] as LanguageModelV3Text)
     .text;

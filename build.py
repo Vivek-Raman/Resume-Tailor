@@ -117,7 +117,7 @@ def download_tectonic(target_triple: str) -> Path:
 
         SIDECAR_BIN_DIR.mkdir(parents=True, exist_ok=True)
         shutil.copy2(binary_path, dest)
-        
+
         # Ensure it's executable
         dest.chmod(0o755)
 
@@ -134,10 +134,10 @@ def run(cmd,
     return subprocess.run(cmd, cwd=cwd, check=check)
 
 
-def run_tauri_dev():
+def run_tauri_build():
     """Run tauri build to create the final app bundle."""
     print("\n=== Building Tauri app ===")
-    run(["npm", "run", "tauri", "dev"], cwd=ROOT)
+    run(["npm", "run", "tauri", "build"], cwd=ROOT)
 
 
 def main():
@@ -154,8 +154,8 @@ def main():
 
     print("\n=== Setup complete ===")
 
-    print("\n=== Running Tauri dev ===")
-    run_tauri_dev()
+    print("\n=== Running Tauri build ===")
+    run_tauri_build()
 
 
 if __name__ == "__main__":

@@ -76,8 +76,9 @@ export function createAgent(options: CreateAgentOptions) {
   const provider = createOpenRouter({
     apiKey: options.apiKey.trim(),
     headers: {
-      "X-Title": "Resume Tailor",
-      Referer: "https://resumetailor.vivekraman.dev/",
+      "HTTP-Referer": "https://resumetailor.vivekraman.dev/",
+      "X-OpenRouter-Title": "Resume Tailor",
+      "X-OpenRouter-Categories": "writing-assistant",
     },
   });
   return new ToolLoopAgent({
@@ -87,8 +88,9 @@ export function createAgent(options: CreateAgentOptions) {
     tools: createAgentTools(options.resumeIdRef),
     stopWhen: stepCountIs(AGENT_MAX_STEPS),
     headers: {
-      "X-Title": "Resume Tailor",
-      Referer: "https://resumetailor.vivekraman.dev/",
+      "HTTP-Referer": "https://resumetailor.vivekraman.dev/",
+      "X-OpenRouter-Title": "Resume Tailor",
+      "X-OpenRouter-Categories": "writing-assistant",
     },
   });
 }
