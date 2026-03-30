@@ -1,20 +1,17 @@
+import { EditorialPageHeader } from "@/components/EditorialPageHeader";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/context/DashboardContext";
 
 export function HomeView() {
-  const { setCurrentView } = useDashboard();
+  const { setCurrentView, startNewTailorSession } = useDashboard();
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <h1 className="text-lg font-semibold">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          Resume Tailor has two main workflows. Use Persona to define how you
-          want to present yourself across applications. Use Tailor when you have
-          a specific job in mind and want to shape your resume around that role.
-        </p>
-      </div>
-      <div className="flex max-w-md flex-col gap-2">
+    <div className="space-y-8">
+      <EditorialPageHeader
+        title="Welcome"
+        description="Resume Tailor has two main workflows. Use Persona to define how you want to present yourself across applications. Use Tailor when you have a specific job in mind and want to shape your resume around that role."
+      />
+      <div className="flex max-w-md flex-col gap-3 border-t border-border/40 pt-8">
         <Button
           className="w-full"
           type="button"
@@ -26,7 +23,7 @@ export function HomeView() {
           className="w-full"
           type="button"
           variant="secondary"
-          onClick={() => setCurrentView("tailor")}
+          onClick={startNewTailorSession}
         >
           Create resume for a job
         </Button>

@@ -1,4 +1,9 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Search, Settings } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
@@ -25,27 +30,52 @@ import {
 import { useDashboard } from "@/context/DashboardContext";
 import { initDirectoriesInDocs } from "@/lib/fs";
 import { queryKeys } from "@/lib/query-keys";
+import { MessageRepository } from "@/lib/db/message";
 import { ResumeRepository, type Resume } from "@/lib/db/resume";
+import { formatRelativeToNow, useTickingNow } from "@/lib/relative-time";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 const RESUME_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
 
-function formatResumeDate(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return d.toLocaleString(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  } catch {
-    return iso;
-  }
-}
-
 export function DashboardSidebar() {
-  const { setCurrentView } = useDashboard();
+  const nowMs = useTickingNow();
+  const queryClient = useQueryClient();
+  const {
+    setCurrentView,
+    selectedResume,
+    setSelectedResume,
+    startNewTailorSession,
+  } = useDashboard();
   const [resumeSearchInput, setResumeSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<Resume | null>(null);
+
+  const deleteResume = useMutation({
+    mutationFn: (id: number) => ResumeRepository.deleteById(id),
+    onSuccess: (_, id) => {
+      void queryClient.invalidateQueries({
+        queryKey: ["resumes", "latest"],
+      });
+      if (selectedResume?.id === id) {
+        setSelectedResume(null);
+      }
+      setDeleteTarget(null);
+    },
+  });
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -59,6 +89,7 @@ export function DashboardSidebar() {
     queryFn: async () => {
       await initDirectoriesInDocs();
       await ResumeRepository.init();
+      await MessageRepository.init();
       return true as const;
     },
     staleTime: Number.POSITIVE_INFINITY,
@@ -96,11 +127,16 @@ export function DashboardSidebar() {
     await fetchNextPage();
   }
 
+  function confirmDelete() {
+    if (deleteTarget?.id == null) return;
+    deleteResume.mutate(deleteTarget.id);
+  }
+
   return (
     <Sidebar collapsible="offcanvas">
       <SidebarHeader className="flex min-w-0 w-full flex-row items-center gap-2">
         <SidebarTrigger />
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+        <span className="editorial-title min-w-0 flex-1 truncate text-sm leading-tight">
           Resume Tailor
         </span>
         <Button variant="ghost" size="icon" className="shrink-0" asChild>
@@ -111,13 +147,15 @@ export function DashboardSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Actions</SidebarGroupLabel>
+          <SidebarGroupLabel className="tracking-wide">
+            Actions
+          </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   type="button"
-                  onClick={() => setCurrentView("tailor")}
+                  onClick={startNewTailorSession}
                 >
                   Create resume for a job
                 </SidebarMenuButton>
@@ -135,7 +173,9 @@ export function DashboardSidebar() {
         </SidebarGroup>
         <SidebarSeparator />
         <SidebarGroup className="min-h-0 flex-1">
-          <SidebarGroupLabel>Latest resumes</SidebarGroupLabel>
+          <SidebarGroupLabel className="tracking-wide">
+            Latest resumes
+          </SidebarGroupLabel>
           <SidebarGroupContent className="min-w-0 space-y-2">
             <InputGroup className="min-w-0 bg-background">
               <InputGroupAddon align="inline-start">
@@ -162,17 +202,34 @@ export function DashboardSidebar() {
                 <SidebarMenu>
                   {resumes.map((r) => (
                     <SidebarMenuItem key={r.id}>
-                      <SidebarMenuButton
-                        type="button"
-                        className="justify-between gap-2"
-                      >
-                        <span className="min-w-0 flex-1 truncate">
-                          Resume #{r.id}
-                        </span>
-                        <span className="min-w-0 shrink truncate text-right text-xs text-muted-foreground tabular-nums">
-                          {formatResumeDate(r.created_at)}
-                        </span>
-                      </SidebarMenuButton>
+                      <ContextMenu>
+                        <ContextMenuTrigger asChild>
+                          <SidebarMenuButton
+                            type="button"
+                            isActive={selectedResume?.id === r.id}
+                            className="justify-between gap-2"
+                            onClick={() => {
+                              setSelectedResume(r);
+                              setCurrentView("tailor");
+                            }}
+                          >
+                            <span className="min-w-0 flex-1 truncate">
+                              {`${r.id} - ${r.company_name?.trim() || "—"}`}
+                            </span>
+                            <span className="min-w-0 shrink truncate text-right text-xs text-muted-foreground tabular-nums">
+                              {formatRelativeToNow(r.created_at, nowMs)}
+                            </span>
+                          </SidebarMenuButton>
+                        </ContextMenuTrigger>
+                        <ContextMenuContent>
+                          <ContextMenuItem
+                            variant="destructive"
+                            onSelect={() => setDeleteTarget(r)}
+                          >
+                            Delete chat
+                          </ContextMenuItem>
+                        </ContextMenuContent>
+                      </ContextMenu>
                     </SidebarMenuItem>
                   ))}
                 </SidebarMenu>
@@ -193,6 +250,40 @@ export function DashboardSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <Dialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent showCloseButton>
+          <DialogHeader>
+            <DialogTitle>Delete chat?</DialogTitle>
+            <DialogDescription>
+              This permanently deletes this resume and its chat. You cannot undo
+              this action.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deleteResume.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={confirmDelete}
+              disabled={deleteResume.isPending}
+            >
+              {deleteResume.isPending ? "Deleting…" : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Sidebar>
   );
 }

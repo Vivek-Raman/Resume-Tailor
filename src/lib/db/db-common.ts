@@ -11,6 +11,7 @@ export type PageRequest = {
 export async function withDB<T>(fn: (db: Database) => Promise<T>): Promise<T> {
   const db = await Database.load(`sqlite:${DB_PATH}`);
   try {
+    await db.execute("PRAGMA foreign_keys = ON");
     return await fn(db);
   } finally {
     await db.close();

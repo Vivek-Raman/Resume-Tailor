@@ -31,5 +31,9 @@ export function DashboardInsetContent() {
     }
   })();
 
-  return <div className="flex flex-1 flex-col px-4 py-10">{view}</div>;
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-5 py-10 md:px-10 md:py-16">
+      {view}
+    </div>
+  );
 }

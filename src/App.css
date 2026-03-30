@@ -244,4 +244,38 @@
     white-space: pre-line !important;
     margin: 0;
   }
+
+  /* Editorial: shared surface + typography (Settings, dashboard inset, etc.) */
+  .editorial-surface,
+  .settings-page {
+    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    background: linear-gradient(
+      165deg,
+      oklch(0.995 0.004 95) 0%,
+      oklch(0.99 0.003 285.823) 42%,
+      var(--background) 100%
+    );
+  }
+
+  .dark .editorial-surface,
+  .dark .settings-page {
+    background: radial-gradient(
+        ellipse 110% 70% at 50% -15%,
+        oklch(0.22 0.035 265) 0%,
+        transparent 58%
+      ),
+      oklch(0.141 0.005 285.823);
+  }
+
+  .editorial-title,
+  .settings-page-title {
+    font-family: "Literata", "Georgia", "Times New Roman", serif;
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    font-optical-sizing: auto;
+  }
+
+  .editorial-muted {
+    @apply text-muted-foreground text-sm tracking-wide;
+  }
 }
