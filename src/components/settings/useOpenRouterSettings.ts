@@ -8,7 +8,7 @@ import {
   resetOpenRouterSettings,
   setOpenRouterApiKey,
   setOpenRouterSelectedModel,
-} from "@/lib/keyring";
+} from "@/lib/vault/keyring";
 import { queryKeys } from "@/lib/query-keys";
 import {
   fetchOpenRouterModels,

@@ -7,16 +7,19 @@ import {
 } from "ai";
 import { useMemo } from "react";
 import { createAgent, type CreateAgentOptions } from "./agent";
-import { notifyErrorFromUnknown } from "../notify-error";
-import { getOpenRouterApiKey, getOpenRouterSelectedModel } from "../keyring";
-import { queryKeys } from "../query-keys";
+import { notifyErrorFromUnknown } from "@/lib/notify-error";
+import {
+  getOpenRouterApiKey,
+  getOpenRouterSelectedModel,
+} from "@/lib/vault/keyring";
+import { queryKeys } from "@/lib/query-keys";
 
 type TailorAgent = ReturnType<typeof createAgent>;
 export type TailorUIMessage = InferAgentUIMessage<TailorAgent>;
 
 export type UseAgentChatOptions = Omit<
   CreateAgentOptions,
-  "apiKey" | "modelId"
+  "apiKey" | "modelId" | "resumeId"
 > &
   Omit<ChatInit<TailorUIMessage>, "transport"> & {
     experimental_throttle?: number;
@@ -48,6 +51,7 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     resume,
     experimental_throttle,
     onError: onUserError,
+    messages: messagesFromOptions,
     ...restChatOptions
   } = chatOptions ?? {};
 
@@ -57,9 +61,10 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
         agent: createAgent({
           apiKey: apiKey || "",
           modelId: modelId || "",
+          resumeId: resumeId ?? 0,
         }),
       }),
-    [apiKey, modelId],
+    [apiKey, modelId, resumeId],
   );
 
   const chatId = resumeId != null ? `tailor-${resumeId}` : "tailor-new";
@@ -67,7 +72,7 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
   return useChat<TailorUIMessage>({
     ...restChatOptions,
     id: chatId,
-    messages: restChatOptions.messages ?? initialMessages,
+    messages: messagesFromOptions ?? initialMessages,
     resume,
     experimental_throttle,
     transport,

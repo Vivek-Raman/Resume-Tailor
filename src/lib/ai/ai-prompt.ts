@@ -1,6 +1,9 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { LanguageModelV3Text } from "@ai-sdk/provider";
-import { getOpenRouterApiKey, getOpenRouterSelectedModel } from "../keyring";
+import {
+  getOpenRouterApiKey,
+  getOpenRouterSelectedModel,
+} from "@/lib/vault/keyring";
 import dedent from "dedent";
 
 export async function extractCompanyName(message: string) {

@@ -1,4 +1,5 @@
 import { readFile } from "@tauri-apps/plugin-fs";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page } from "react-pdf";
 import { toast } from "sonner";
@@ -29,13 +30,20 @@ import { useDashboard } from "@/context/DashboardContext";
 import { useCompileTex } from "@/hooks/useCompileTex";
 import {
   APP_DOCS_DIR,
+  APP_DOCS_FOLDER_NAME,
   copyResumeMainTexToTemplate,
   fileExistsInDocs,
   initDirectoriesInDocs,
   listTemplateFilenamesInDocs,
 } from "@/lib/fs";
 import { notifyError } from "@/lib/notify-error";
-import { Download, MoreVertical, RefreshCw, Save } from "lucide-react";
+import {
+  Download,
+  FolderOpen,
+  MoreVertical,
+  RefreshCw,
+  Save,
+} from "lucide-react";
 
 export function ResumePdfPanel() {
   const { selectedResume, pdfRebuildNonce } = useDashboard();
@@ -106,6 +114,27 @@ export function ResumePdfPanel() {
   }, [rebuildPdf, selectedResume?.id, pdfRebuildNonce]);
 
   useEffect(() => {
+    const resumeId = selectedResume?.id;
+    if (resumeId == null) {
+      setResumeHasMainTex(false);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        await initDirectoriesInDocs();
+        const has = await fileExistsInDocs(`resumes/${resumeId}/main.tex`);
+        if (!cancelled) setResumeHasMainTex(has);
+      } catch {
+        if (!cancelled) setResumeHasMainTex(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedResume?.id]);
+
+  useEffect(() => {
     if (!pdfData) return;
     const el = previewScrollRef.current;
     if (!el) return;
@@ -166,6 +195,22 @@ export function ResumePdfPanel() {
       setSaveTemplateBusy(false);
     }
   }, [selectedResume?.id, selectedTemplate]);
+
+  const revealMainTexInExplorer = useCallback(async () => {
+    const resumeId = selectedResume?.id;
+    if (resumeId == null) return;
+    const mainTexPath = `${APP_DOCS_DIR}/resumes/${resumeId}/main.tex`;
+    try {
+      await initDirectoriesInDocs();
+      if (!(await fileExistsInDocs(`resumes/${resumeId}/main.tex`))) {
+        notifyError("This resume has no main.tex yet.");
+        return;
+      }
+      await revealItemInDir(mainTexPath);
+    } catch (e) {
+      notifyError(e instanceof Error ? e.message : String(e));
+    }
+  }, [selectedResume?.id]);
 
   const downloadPdf = useCallback(async () => {
     const resumeId = selectedResume?.id;
@@ -234,7 +279,14 @@ export function ResumePdfPanel() {
                 <MoreVertical className="size-3.5" aria-hidden />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[10rem]">
+            <DropdownMenuContent align="end" className="min-w-40">
+              <DropdownMenuItem
+                disabled={!resumeHasMainTex}
+                onSelect={() => void revealMainTexInExplorer()}
+              >
+                <FolderOpen className="size-3.5" aria-hidden />
+                Reveal source
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void openSaveTemplateDialog()}>
                 <Save className="size-3.5" aria-hidden />
                 Save as template
@@ -277,7 +329,7 @@ export function ResumePdfPanel() {
               <p className="text-destructive text-sm">
                 No files found in the template folder. Add files under{" "}
                 <code className="text-xs">
-                  Documents/resume-tailor/template
+                  Documents/{APP_DOCS_FOLDER_NAME}/template
                 </code>
                 .
               </p>
@@ -312,8 +364,7 @@ export function ResumePdfPanel() {
       <div className="relative min-h-0 flex-1">
         {selectedResume == null ? (
           <div className="text-muted-foreground absolute inset-0 flex items-center justify-center px-4 text-center text-sm">
-            Select a resume in the sidebar to preview{" "}
-            <code className="text-xs">main.pdf</code> from its folder.
+            To get started, enter the job description in the chat.
           </div>
         ) : pdfBusy && pdfData === null ? (
           <div className="text-muted-foreground absolute inset-0 flex items-center justify-center text-sm">

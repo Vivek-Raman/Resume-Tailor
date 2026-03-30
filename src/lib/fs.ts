@@ -1,16 +1,25 @@
 import {
+  BaseDirectory,
   copyFile,
   exists,
   mkdir,
   readDir,
   readTextFile,
   writeTextFile,
-  BaseDirectory,
   type MkdirOptions,
 } from "@tauri-apps/plugin-fs";
-import { documentDir } from "@tauri-apps/api/path";
+import { documentDir, join, resolveResource } from "@tauri-apps/api/path";
 
-export const APP_DOCS_DIR = (await documentDir()) + "/resume-tailor";
+/** Keep in sync with `bundle.resources` in `src-tauri/tauri.conf.json`. */
+const BUNDLE_TEMPLATE_RESOURCE = "../template";
+
+/** App folder under the user Documents directory (`-dev` in non-production). */
+export const APP_DOCS_FOLDER_NAME = import.meta.env.PROD
+  ? "resume-tailor"
+  : "resume-tailor-dev";
+
+export const APP_DOCS_DIR =
+  (await documentDir()) + "/" + APP_DOCS_FOLDER_NAME;
 
 export async function initDirectoriesInDocs() {
   await safeMkdir(APP_DOCS_DIR);
@@ -66,9 +75,7 @@ export async function copyDefaultTemplateMainTexToResume(
 
 /** Filenames (not paths) of regular files in the app `template/` directory under Documents. */
 export async function listTemplateFilenamesInDocs(): Promise<string[]> {
-  const entries = await readDir("resume-tailor/template", {
-    baseDir: BaseDirectory.Document,
-  });
+  const entries = await readDir(`${APP_DOCS_DIR}/template`);
   return entries
     .filter((e) => e.isFile)
     .map((e) => e.name)
@@ -80,45 +87,55 @@ export async function copyResumeMainTexToTemplate(
   resumeId: number,
   templateFilename: string,
 ): Promise<void> {
-  const fromRel = `resume-tailor/resumes/${resumeId}/main.tex`;
-  const toRel = `resume-tailor/template/${templateFilename}`;
+  const fromRel = `${APP_DOCS_DIR}/resumes/${resumeId}/main.tex`;
+  const toRel = `${APP_DOCS_DIR}/template/${templateFilename}`;
   if (!(await exists(`${APP_DOCS_DIR}/resumes/${resumeId}/main.tex`))) {
     throw new Error("This resume has no main.tex to save.");
   }
-  await copyFile(fromRel, toRel, {
-    fromPathBaseDir: BaseDirectory.Document,
-    toPathBaseDir: BaseDirectory.Document,
-  });
+  await copyFile(fromRel, toRel);
 }
 
-/** Copies bundled `template/` (see repo root `template/`) into the docs template dir; skips files that already exist. */
 async function seedTemplateFromBundle() {
   try {
-    await seedTemplateDirFromBundle("template", "template");
-  } catch {
-    // Missing or unreadable bundle (e.g. misconfigured dev); docs dirs still work.
-  }
+    const overwriteFromBundle = import.meta.env.DEV;
+    const templateRoot = await resolveResource(BUNDLE_TEMPLATE_RESOURCE);
+    await seedTemplateDirFromBundle(
+      templateRoot,
+      "template",
+      overwriteFromBundle,
+    );
+  } catch {}
+}
+
+function docRelUnderDocuments(relativeUnderAppFolder: string): string {
+  return `${APP_DOCS_FOLDER_NAME}/${relativeUnderAppFolder}`;
 }
 
 async function seedTemplateDirFromBundle(
-  relSrc: string,
+  absSrcDir: string,
   relDestUnderApp: string,
+  overwriteFromBundle: boolean,
 ): Promise<void> {
-  const entries = await readDir(relSrc, { baseDir: BaseDirectory.Resource });
+  const entries = await readDir(absSrcDir);
   for (const entry of entries) {
-    const from = `${relSrc}/${entry.name}`;
-    const relUnderApp = `${relDestUnderApp}/${entry.name}`;
-    const toDoc = `${APP_DOCS_DIR}/${relUnderApp}`;
+    const absChild = await join(absSrcDir, entry.name);
+    const relInApp = `${relDestUnderApp}/${entry.name}`;
     if (entry.isFile) {
-      if (!(await fileExistsInDocs(relUnderApp))) {
-        await copyFile(from, toDoc, {
-          fromPathBaseDir: BaseDirectory.Resource,
+      if (overwriteFromBundle || !(await fileExistsInDocs(relInApp))) {
+        await copyFile(absChild, docRelUnderDocuments(relInApp), {
           toPathBaseDir: BaseDirectory.Document,
         });
       }
     } else if (entry.isDirectory) {
-      await safeMkdir(`${APP_DOCS_DIR}/${relUnderApp}`);
-      await seedTemplateDirFromBundle(from, relUnderApp);
+      await mkdir(docRelUnderDocuments(relInApp), {
+        baseDir: BaseDirectory.Document,
+        recursive: true,
+      });
+      await seedTemplateDirFromBundle(
+        absChild,
+        relInApp,
+        overwriteFromBundle,
+      );
     }
   }
 }

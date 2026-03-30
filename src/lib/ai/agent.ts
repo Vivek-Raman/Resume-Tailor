@@ -1,27 +1,61 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { stepCountIs, ToolLoopAgent } from "ai";
+import { stepCountIs, tool, ToolLoopAgent } from "ai";
 import dedent from "dedent";
+import { z } from "zod";
+import { readTextFileInDocs, writeTextFileInDocs } from "@/lib/fs";
 
 const AGENT_ID = "resume-tailor" as const;
 const AGENT_INSTRUCTIONS = dedent`
   You are a resume tailoring assistant.
   Help the user align their resume with job descriptions clearly and honestly.
   Prefer concise, actionable edits.
+  Use the available tools to read the persona document and the resume LaTeX source,
+  and to write updates to main.tex when the user wants changes applied.
   `.trim();
 const AGENT_MAX_STEPS = 20;
 
-export function createAgentTools(): Record<string, never> {
-  return {};
+export function createAgentTools(resumeId: number) {
+  return {
+    readPersona: tool({
+      description: "Read the user's persona/background document (persona.md).",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const content = await readTextFileInDocs("content/persona.md");
+        return { content };
+      },
+    }),
+    readResumeMainTex: tool({
+      description: "Read the current main.tex LaTeX source for this resume.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const content = await readTextFileInDocs(
+          `resumes/${resumeId}/main.tex`,
+        );
+        return { content };
+      },
+    }),
+    writeResumeMainTex: tool({
+      description: "Write updated LaTeX content to this resume's main.tex.",
+      inputSchema: z.object({
+        content: z
+          .string()
+          .describe("The full LaTeX content to write to main.tex"),
+      }),
+      execute: async ({ content }) => {
+        await writeTextFileInDocs(`resumes/${resumeId}/main.tex`, content);
+        return { success: true as const };
+      },
+    }),
+  };
 }
 
 export type CreateAgentOptions = {
   apiKey: string;
   modelId: string;
+  resumeId: number;
 };
 
-export function createAgent(
-  options: CreateAgentOptions,
-): ToolLoopAgent<never, Record<string, never>> {
+export function createAgent(options: CreateAgentOptions) {
   const provider = createOpenRouter({
     apiKey: options.apiKey.trim(),
     headers: {
@@ -33,7 +67,7 @@ export function createAgent(
     id: AGENT_ID,
     model: provider.chat(options.modelId),
     instructions: AGENT_INSTRUCTIONS,
-    tools: createAgentTools(),
+    tools: createAgentTools(options.resumeId),
     stopWhen: stepCountIs(AGENT_MAX_STEPS),
     headers: {
       "X-Title": "Resume Tailor",
