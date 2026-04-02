@@ -7,6 +7,11 @@ import { HomeView } from "./views/HomeView";
 const PersonaView = lazy(() =>
   import("./views/PersonaView").then((m) => ({ default: m.PersonaView })),
 );
+const InstructionsView = lazy(() =>
+  import("./views/InstructionsView").then((m) => ({
+    default: m.InstructionsView,
+  })),
+);
 const TailorView = lazy(() =>
   import("./views/TailorView").then((m) => ({ default: m.TailorView })),
 );
@@ -27,6 +32,8 @@ export function DashboardInsetContent() {
       <Suspense fallback={<DashboardViewFallback />}>
         {currentView === "persona" ? (
           <PersonaView />
+        ) : currentView === "instructions" ? (
+          <InstructionsView />
         ) : currentView === "tailor" ? (
           <TailorView />
         ) : (

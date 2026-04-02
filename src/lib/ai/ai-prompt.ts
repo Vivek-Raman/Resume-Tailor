@@ -3,7 +3,7 @@ import type { LanguageModelV3Text } from "@ai-sdk/provider";
 import {
   getOpenRouterApiKey,
   getOpenRouterSelectedModel,
-} from "@/lib/vault/keyring";
+} from "@/lib/config/store";
 import dedent from "dedent";
 
 export async function extractCompanyName(message: string) {

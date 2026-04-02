@@ -10,6 +10,8 @@ import {
 } from "@tauri-apps/plugin-fs";
 import { documentDir, join, resolveResource } from "@tauri-apps/api/path";
 
+import { DEFAULT_AGENT_INSTRUCTIONS } from "@/lib/ai/default-instructions";
+
 /** Keep in sync with `bundle.resources` in `src-tauri/tauri.conf.json`. */
 const BUNDLE_TEMPLATE_RESOURCE = "../template";
 
@@ -23,13 +25,17 @@ export const APP_DOCS_DIR =
 
 export async function initDirectoriesInDocs() {
   await safeMkdir(APP_DOCS_DIR);
-  return await Promise.all([
+  await Promise.all([
     safeMkdir(`${APP_DOCS_DIR}/content`),
     safeMkdir(`${APP_DOCS_DIR}/template`),
     seedTemplateFromBundle(),
     safeMkdir(`${APP_DOCS_DIR}/resumes`),
     safeMkdir(`${APP_DOCS_DIR}/db`),
   ]);
+  await ensureTextFileInDocs(
+    "content/prompt.md",
+    DEFAULT_AGENT_INSTRUCTIONS,
+  );
 }
 
 export async function fileExistsInDocs(relativePath: string) {

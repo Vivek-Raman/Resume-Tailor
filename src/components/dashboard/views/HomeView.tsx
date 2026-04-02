@@ -10,7 +10,7 @@ export function HomeView() {
       <div className="space-y-8">
         <EditorialPageHeader
           title="Welcome"
-          description="Resume Tailor has two main workflows. Use Persona to define how you want to present yourself across applications. Use Tailor when you have a specific job in mind and want to shape your resume around that role."
+          description="Resume Tailor has two main workflows. Use Persona to define how you want to present yourself across applications. Use Instructions to customize the assistant's system prompt. Use Tailor when you have a specific job in mind and want to shape your resume around that role."
         />
         <div className="flex max-w-md flex-col gap-3 border-t border-border/40 pt-8">
           <Button
@@ -19,6 +19,14 @@ export function HomeView() {
             onClick={() => setCurrentView("persona")}
           >
             Update persona
+          </Button>
+          <Button
+            className="w-full"
+            type="button"
+            variant="secondary"
+            onClick={() => setCurrentView("instructions")}
+          >
+            Update instructions
           </Button>
           <Button
             className="w-full"

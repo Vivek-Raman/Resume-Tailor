@@ -12,17 +12,38 @@
 \geometry{margin=1.2cm}
 
 % --- FONTS ---
-% Tectonic uses XeTeX; mathdesign/Charter is pdfTeX-oriented and bold fails there (see
-% tectonic-typesetting/tectonic#1097). Unicode TeX gets OpenType Charter (XCharter).
+% Tectonic: mathdesign/Charter is pdfTeX-oriented and bold fails (tectonic#1097); else
+% use OpenType XCharter. Branch with \ifPDFTeX because bundled iftex has no \iftutex.
 \usepackage{iftex}
-\iftutex
-  \usepackage{fontspec}
-  \defaultfontfeatures{Ligatures=TeX}
-  \setmainfont{XCharter}
-\else
+\ifPDFTeX
   \usepackage[T1]{fontenc}
   \usepackage[charter]{mathdesign}
+\else
+  \usepackage{fontspec}
+  \defaultfontfeatures{Ligatures=TeX, HyphenChar=None}
+  % Basic renderer: avoids node-mode hyphenation quirks with OpenType under some engines.
+  \setmainfont{XCharter}[Renderer=Basic]
 \fi
+
+% No hyphenation anywhere: TeX clamps \lefthyphenmin/\righthyphenmin to 63 (values >63
+% are ignored, so 100 silently reverted to defaults and allowed "vali-dation"-style breaks).
+\usepackage[none]{hyphenat}
+\pretolerance=10000
+\tolerance=10000
+\emergencystretch=3em
+\AddToHook{begindocument/end}{%
+  \lefthyphenmin=63
+  \righthyphenmin=63
+  \hyphenpenalty=10000
+  \exhyphenpenalty=10000
+}
+% Lists / font switches can reset language parameters; re-apply each paragraph.
+\AddToHook{para/begin}{%
+  \lefthyphenmin=63
+  \righthyphenmin=63
+  \hyphenpenalty=10000
+  \exhyphenpenalty=10000
+}
 
 \makeatletter
 \ifPDFTeX

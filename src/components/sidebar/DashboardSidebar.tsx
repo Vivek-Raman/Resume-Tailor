@@ -176,6 +176,14 @@ export function DashboardSidebar() {
                   <span className="min-w-0 truncate">Update persona</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  type="button"
+                  onClick={() => setCurrentView("instructions")}
+                >
+                  <span className="min-w-0 truncate">Update instructions</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

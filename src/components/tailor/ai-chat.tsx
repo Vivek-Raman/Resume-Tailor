@@ -27,7 +27,10 @@ import { useAgentChat, type TailorUIMessage } from "@/lib/ai/useAgentChat";
 import { extractCompanyName } from "@/lib/ai/ai-prompt";
 import { useCreateResume } from "@/hooks/useCreateResume";
 import { MessageRepository } from "@/lib/db/message";
-import { getOpenRouterApiKey, getOpenRouterSelectedModel } from "@/lib/vault/keyring";
+import {
+  getOpenRouterApiKey,
+  getOpenRouterSelectedModel,
+} from "@/lib/config/store";
 import { queryKeys } from "@/lib/query-keys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isReasoningUIPart, isToolUIPart } from "ai";

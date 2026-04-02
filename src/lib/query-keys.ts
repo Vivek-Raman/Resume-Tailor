@@ -4,7 +4,7 @@
  * Usage: openrouter keys — `UserContext`, `useAgentChat`, settings boot
  * (`setQueryData`), model picker (`useQuery`), save/reset (`invalidateQueries`).
  * `resumeDbInit` + `resumes.latest` — `DashboardSidebar`. `messages.byResume` —
- * `TailorChatPanel`. `persona` — `PersonaView`.
+ * `TailorChatPanel`. `persona` — `PersonaView`. `instructions` — `InstructionsView` / `useAgentChat`.
  */
 export const queryKeys = {
   openrouterRoot: ["openrouter"] as const,
@@ -22,4 +22,5 @@ export const queryKeys = {
       ["messages", "by-resume", resumeId] as const,
   },
   persona: (path: string) => ["persona", path] as const,
+  instructions: (path: string) => ["instructions", path] as const,
 } as const;

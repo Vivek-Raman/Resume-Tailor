@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { openRouterApiKeyConfigured } from "@/lib/vault/keyring";
+import { openRouterApiKeyConfigured } from "@/lib/config/store";
 import { queryKeys } from "@/lib/query-keys";
 
 export type UserContextValue = {

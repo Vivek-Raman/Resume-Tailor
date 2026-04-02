@@ -6,20 +6,28 @@ import {
   type InferAgentUIMessage,
 } from "ai";
 import { useEffect, useMemo, useRef } from "react";
-import { createAgent, type CreateAgentOptions } from "./agent";
+import { DEFAULT_AGENT_INSTRUCTIONS } from "@/lib/ai/default-instructions";
+import {
+  ensureTextFileInDocs,
+  initDirectoriesInDocs,
+  readTextFileInDocs,
+} from "@/lib/fs";
+import { queryKeys } from "@/lib/query-keys";
 import { notifyErrorFromUnknown } from "@/lib/notify-error";
 import {
   getOpenRouterApiKey,
   getOpenRouterSelectedModel,
-} from "@/lib/vault/keyring";
-import { queryKeys } from "@/lib/query-keys";
+} from "@/lib/config/store";
+import { createAgent, type CreateAgentOptions } from "./agent";
+
+const PROMPT_PATH = "content/prompt.md";
 
 type TailorAgent = ReturnType<typeof createAgent>;
 export type TailorUIMessage = InferAgentUIMessage<TailorAgent>;
 
 export type UseAgentChatOptions = Omit<
   CreateAgentOptions,
-  "apiKey" | "modelId" | "resumeIdRef"
+  "apiKey" | "modelId" | "resumeIdRef" | "instructions"
 > &
   Omit<ChatInit<TailorUIMessage>, "transport"> & {
     experimental_throttle?: number;
@@ -44,8 +52,19 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     },
   });
 
+  const { data: instructionsFromFile } = useQuery({
+    queryKey: queryKeys.instructions(PROMPT_PATH),
+    queryFn: async () => {
+      await initDirectoriesInDocs();
+      await ensureTextFileInDocs(PROMPT_PATH, DEFAULT_AGENT_INSTRUCTIONS);
+      return readTextFileInDocs(PROMPT_PATH);
+    },
+  });
+
   const apiKey = creds?.apiKey?.trim();
   const modelId = creds?.modelId?.trim();
+  const instructions =
+    instructionsFromFile?.trim() || DEFAULT_AGENT_INSTRUCTIONS;
 
   const {
     resumeId = null,
@@ -77,9 +96,10 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
           apiKey: apiKey || "",
           modelId: modelId || "",
           resumeIdRef,
+          instructions,
         }),
       }),
-    [apiKey, modelId],
+    [apiKey, modelId, instructions],
   );
 
   const chatId = resumeId != null ? `tailor-${resumeId}` : "tailor-new";
