@@ -5,6 +5,18 @@ import {
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
 import {
+  Reasoning,
+  ReasoningContent,
+  ReasoningTrigger,
+} from "@/components/ai-elements/reasoning";
+import {
+  Tool,
+  ToolContent,
+  ToolHeader,
+  ToolInput,
+  ToolOutput,
+} from "@/components/ai-elements/tool";
+import {
   Message,
   MessageContent,
   MessageResponse,
@@ -24,7 +36,9 @@ import { MessageRepository } from "@/lib/db/message";
 import { getOpenRouterApiKey, getOpenRouterSelectedModel } from "@/lib/vault/keyring";
 import { queryKeys } from "@/lib/query-keys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isReasoningUIPart, isToolUIPart } from "ai";
 import { MessageSquare } from "lucide-react";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -99,6 +113,104 @@ type TailorChatInnerProps = {
   resumeId: number | undefined;
   initialMessages: TailorUIMessage[];
 };
+
+function renderTailorMessageParts(
+  message: TailorUIMessage,
+  messageIndex: number,
+  messageCount: number,
+  chatStatus: "ready" | "submitted" | "streaming" | "error",
+): ReactNode[] {
+  const isLastMessage = messageIndex === messageCount - 1;
+  const isStreaming = chatStatus === "streaming";
+  const lastPart =
+    message.parts.length === 0
+      ? undefined
+      : message.parts[message.parts.length - 1];
+  const isReasoningStreaming =
+    message.role === "assistant" &&
+    isLastMessage &&
+    isStreaming &&
+    lastPart?.type === "reasoning";
+
+  if (message.role !== "assistant") {
+    return message.parts.flatMap((part, i) => {
+      if (part.type === "text") {
+        return [
+          <MessageResponse key={`${message.id}-${i}`} markdown={false}>
+            {part.text}
+          </MessageResponse>,
+        ];
+      }
+      return [];
+    });
+  }
+
+  const nodes: ReactNode[] = [];
+  let i = 0;
+  while (i < message.parts.length) {
+    const part = message.parts[i];
+
+    if (part.type === "reasoning") {
+      const start = i;
+      const texts: string[] = [];
+      while (i < message.parts.length) {
+        const slice = message.parts[i];
+        if (!isReasoningUIPart(slice)) break;
+        texts.push(slice.text);
+        i++;
+      }
+      const reasoningText = texts.join("\n\n");
+      const blockEndsAtMessageEnd = i === message.parts.length;
+      nodes.push(
+        <Reasoning
+          key={`${message.id}-reasoning-${start}`}
+          className="w-full"
+          isStreaming={Boolean(isReasoningStreaming && blockEndsAtMessageEnd)}
+        >
+          <ReasoningTrigger />
+          <ReasoningContent>{reasoningText}</ReasoningContent>
+        </Reasoning>,
+      );
+      continue;
+    }
+
+    if (isToolUIPart(part)) {
+      const isDynamic = part.type === "dynamic-tool";
+      const header = isDynamic ? (
+        <ToolHeader
+          type="dynamic-tool"
+          state={part.state}
+          toolName={part.toolName}
+          showExpand={false}
+        />
+      ) : (
+        <ToolHeader type={part.type} state={part.state} showExpand={false} />
+      );
+      nodes.push(<Tool key={`${message.id}-tool-${i}`}>{header}</Tool>);
+      i++;
+      continue;
+    }
+
+    if (part.type === "text") {
+      nodes.push(
+        <MessageResponse key={`${message.id}-text-${i}`} markdown>
+          {part.text}
+        </MessageResponse>,
+      );
+      i++;
+      continue;
+    }
+
+    if (part.type === "step-start") {
+      i++;
+      continue;
+    }
+
+    i++;
+  }
+
+  return nodes;
+}
 
 function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
   const {
@@ -213,8 +325,8 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
     (status === "ready" || status === "error") && !input.trim();
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2 px-5 py-4 md:px-6">
-      <Conversation className="min-h-0 flex-1">
+    <div className="flex h-full min-h-0 min-w-0 flex-col gap-2 px-5 py-4 md:px-6">
+      <Conversation className="min-h-0 min-w-0 flex-1">
         <ConversationContent className="px-0">
           {messages.length === 0 ? (
             <ConversationEmptyState>
@@ -232,24 +344,15 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
               </div>
             </ConversationEmptyState>
           ) : (
-            messages.map((message) => (
+            messages.map((message, messageIndex) => (
               <Message from={message.role} key={message.id}>
                 <MessageContent>
-                  {message.parts.map((part, i) => {
-                    switch (part.type) {
-                      case "text":
-                        return (
-                          <MessageResponse
-                            key={`${message.id}-${i}`}
-                            markdown={message.role === "assistant"}
-                          >
-                            {part.text}
-                          </MessageResponse>
-                        );
-                      default:
-                        return null;
-                    }
-                  })}
+                  {renderTailorMessageParts(
+                    message,
+                    messageIndex,
+                    messages.length,
+                    effectiveStatus,
+                  )}
                 </MessageContent>
               </Message>
             ))

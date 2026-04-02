@@ -1,5 +1,6 @@
-import { Command, type ChildProcess } from "@tauri-apps/plugin-shell";
 import { useCallback } from "react";
+
+import { compileTexProject } from "@/lib/pdf";
 
 /**
  * Compiles `main.tex` in the given directory; Tectonic writes `main.pdf` there
@@ -7,14 +8,7 @@ import { useCallback } from "react";
  */
 export function useCompileTex() {
   return useCallback(
-    async (texProjectDirectory: string): Promise<ChildProcess<string>> => {
-      const command = Command.sidecar(
-        "bin/tectonic",
-        ["--outdir", ".", "main.tex"],
-        { cwd: texProjectDirectory },
-      );
-      return command.execute();
-    },
+    (texProjectDirectory: string) => compileTexProject(texProjectDirectory),
     [],
   );
 }

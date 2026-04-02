@@ -23,7 +23,7 @@ export function Dashboard() {
     <DashboardProvider>
       <SidebarProvider>
         <DashboardSidebar />
-        <SidebarInset className="editorial-surface text-foreground relative antialiased bg-transparent">
+        <SidebarInset className="editorial-surface text-foreground relative min-w-0 antialiased bg-transparent">
           <InsetSidebarOpenButton />
           <DashboardInsetContent />
         </SidebarInset>

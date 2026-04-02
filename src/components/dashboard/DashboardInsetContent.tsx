@@ -23,7 +23,7 @@ export function DashboardInsetContent() {
   const { currentView } = useDashboard();
 
   return (
-    <div className="flex h-svh min-h-0 flex-col">
+    <div className="flex h-svh min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
       <Suspense fallback={<DashboardViewFallback />}>
         {currentView === "persona" ? (
           <PersonaView />
