@@ -1,5 +1,8 @@
 import { ResumeRepository, type Resume } from "@/lib/db/resume";
-import { copyDefaultTemplateMainTexToResume, ensureResumeDirInDocs } from "@/lib/fs";
+import {
+  copyDefaultTemplateMainTexToResume,
+  ensureResumeDirInDocs,
+} from "@/lib/os/fs";
 import { useCallback } from "react";
 
 export function useCreateResume() {

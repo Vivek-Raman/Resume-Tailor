@@ -1,0 +1,251 @@
+"use client";
+
+import Editor from "@monaco-editor/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { useDashboard } from "@/context/DashboardContext";
+import { fileExistsInDocs, initDirectoriesInDocs } from "@/lib/os/fs";
+import {
+  readResumeMainTex,
+  resumeMainTexRelativePath,
+  writeResumeMainTex,
+} from "@/lib/os/source";
+import { cn } from "@/lib/utils";
+
+const SAVE_DEBOUNCE_MS = 500;
+
+function usePrefersDarkMonacoTheme(): "vs-dark" | "vs" {
+  const [dark, setDark] = useState(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+      : false,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => setDark(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  return dark ? "vs-dark" : "vs";
+}
+
+export function SourceEditor({ className }: { className?: string }) {
+  const { selectedResume, requestPdfRebuild } = useDashboard();
+  const resumeId = selectedResume?.id ?? null;
+  const theme = usePrefersDarkMonacoTheme();
+
+  const [text, setText] = useState("");
+  const [persistedText, setPersistedText] = useState<string | null>(null);
+  const [loadState, setLoadState] = useState<
+    "idle" | "loading" | "ready" | "missing" | "error"
+  >("idle");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const textRef = useRef(text);
+  textRef.current = text;
+  const persistedRef = useRef<string | null>(null);
+  persistedRef.current = persistedText;
+
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastLoadedResumeIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (saveTimerRef.current != null) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+
+    if (resumeId == null) {
+      setText("");
+      setPersistedText(null);
+      setLoadState("idle");
+      setLoadError(null);
+      lastLoadedResumeIdRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+
+    void (async () => {
+      const prevId = lastLoadedResumeIdRef.current;
+      if (prevId != null && prevId !== resumeId) {
+        try {
+          if (textRef.current !== persistedRef.current) {
+            await writeResumeMainTex(prevId, textRef.current);
+            requestPdfRebuild();
+          }
+        } catch (e) {
+          if (!cancelled) {
+            setLoadError(e instanceof Error ? e.message : String(e));
+            setLoadState("error");
+          }
+          return;
+        }
+      }
+
+      if (cancelled) return;
+
+      setLoadState("loading");
+      setLoadError(null);
+      setText("");
+      setPersistedText(null);
+
+      try {
+        await initDirectoriesInDocs();
+        const rel = resumeMainTexRelativePath(resumeId);
+        if (!(await fileExistsInDocs(rel))) {
+          if (!cancelled) {
+            setText("");
+            setPersistedText(null);
+            setLoadState("missing");
+            lastLoadedResumeIdRef.current = resumeId;
+          }
+          return;
+        }
+        const content = await readResumeMainTex(resumeId);
+        if (cancelled) return;
+        setText(content);
+        setPersistedText(content);
+        setLoadState("ready");
+        lastLoadedResumeIdRef.current = resumeId;
+      } catch (e) {
+        if (cancelled) return;
+        setLoadError(e instanceof Error ? e.message : String(e));
+        setLoadState("error");
+        setText("");
+        setPersistedText(null);
+        lastLoadedResumeIdRef.current = null;
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resumeId, requestPdfRebuild]);
+
+  const flushSave = useCallback(async () => {
+    if (resumeId == null || loadState !== "ready") return;
+    const next = textRef.current;
+    if (next === persistedRef.current) return;
+    setSaving(true);
+    try {
+      await writeResumeMainTex(resumeId, next);
+      setPersistedText(next);
+      requestPdfRebuild();
+    } finally {
+      setSaving(false);
+    }
+  }, [resumeId, loadState, requestPdfRebuild]);
+
+  useEffect(() => {
+    if (resumeId == null || loadState !== "ready") return;
+    if (text === persistedText) return;
+    if (saveTimerRef.current != null) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      void flushSave();
+    }, SAVE_DEBOUNCE_MS);
+    return () => {
+      if (saveTimerRef.current != null) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    };
+  }, [text, persistedText, resumeId, loadState, flushSave]);
+
+  const dirty = loadState === "ready" && text !== persistedText;
+
+  if (resumeId == null) {
+    return (
+      <div
+        className={cn(
+          "text-muted-foreground flex min-h-0 flex-1 items-center justify-center px-5 py-8 text-center text-sm",
+          className,
+        )}
+      >
+        Select or create a resume to edit{" "}
+        <code className="text-foreground mx-1 text-xs">main.tex</code>.
+      </div>
+    );
+  }
+
+  if (loadState === "loading") {
+    return (
+      <div
+        className={cn(
+          "text-muted-foreground flex min-h-0 flex-1 items-center justify-center text-sm",
+          className,
+        )}
+      >
+        Loading source…
+      </div>
+    );
+  }
+
+  if (loadState === "missing") {
+    return (
+      <div
+        className={cn(
+          "text-muted-foreground flex min-h-0 flex-1 items-center justify-center px-5 py-8 text-center text-sm",
+          className,
+        )}
+      >
+        No <code className="text-foreground mx-1 text-xs">main.tex</code> for
+        this resume yet.
+      </div>
+    );
+  }
+
+  if (loadState === "error") {
+    return (
+      <div
+        className={cn(
+          "text-destructive flex min-h-0 flex-1 items-center justify-center px-5 py-8 text-center text-sm",
+          className,
+        )}
+      >
+        {loadError ?? "Could not load source."}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col gap-1 px-2 pb-2 pt-1 md:px-3",
+        className,
+      )}
+    >
+      <div className="text-muted-foreground flex min-h-5 items-center justify-end gap-2 px-1 text-xs tabular-nums">
+        {saving ? (
+          <span>Saving…</span>
+        ) : dirty ? (
+          <span>Unsaved changes</span>
+        ) : (
+          <span>Saved</span>
+        )}
+      </div>
+      <div className="border-border/60 relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-md border">
+        <Editor
+          height="100%"
+          className="min-h-0"
+          theme={theme}
+          defaultLanguage="plaintext"
+          value={text}
+          onChange={(v) => setText(v ?? "")}
+          options={{
+            minimap: { enabled: false },
+            wordWrap: "on",
+            scrollBeyondLastLine: false,
+            fontSize: 13,
+            tabSize: 2,
+            automaticLayout: true,
+          }}
+        />
+      </div>
+    </div>
+  );
+}

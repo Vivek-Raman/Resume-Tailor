@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { runDebugSql } from "@/lib/db/debug-sql";
 import { notifyError } from "@/lib/notify-error";
-import { APP_DOCS_DIR, initDirectoriesInDocs } from "@/lib/fs";
+import { APP_DOCS_DIR, initDirectoriesInDocs } from "@/lib/os/fs";
 
 const SQL_LIST_TABLES = `SELECT name FROM sqlite_master WHERE type='table';`;
 

@@ -11,14 +11,14 @@ import {
   ensureTextFileInDocs,
   initDirectoriesInDocs,
   readTextFileInDocs,
-} from "@/lib/fs";
+} from "@/lib/os/fs";
 import { queryKeys } from "@/lib/query-keys";
 import { notifyErrorFromUnknown } from "@/lib/notify-error";
 import {
   getOpenRouterApiKey,
   getOpenRouterSelectedModel,
 } from "@/lib/config/store";
-import { createAgent, type CreateAgentOptions } from "./agent";
+import { createAgent, type CreateAgentOptions } from "../lib/ai/agent";
 
 const PROMPT_PATH = "content/prompt.md";
 

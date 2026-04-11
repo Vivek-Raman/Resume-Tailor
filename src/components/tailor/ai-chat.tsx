@@ -23,7 +23,7 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/context/DashboardContext";
-import { useAgentChat, type TailorUIMessage } from "@/lib/ai/useAgentChat";
+import { useAgentChat, type TailorUIMessage } from "@/hooks/useAgentChat";
 import { extractCompanyName } from "@/lib/ai/ai-prompt";
 import { useCreateResume } from "@/hooks/useCreateResume";
 import { MessageRepository } from "@/lib/db/message";

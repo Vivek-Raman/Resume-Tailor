@@ -42,7 +42,7 @@ import {
   fileExistsInDocs,
   initDirectoriesInDocs,
   listTemplateFilenamesInDocs,
-} from "@/lib/fs";
+} from "@/lib/os/fs";
 import { notifyError } from "@/lib/notify-error";
 import {
   Download,

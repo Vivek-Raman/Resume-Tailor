@@ -1,5 +1,5 @@
 import Database from "@tauri-apps/plugin-sql";
-import { APP_DOCS_DIR } from "@/lib/fs";
+import { APP_DOCS_DIR } from "@/lib/os/fs";
 
 const DB_PATH = `${APP_DOCS_DIR}/db/resume-tailor.db`;
 

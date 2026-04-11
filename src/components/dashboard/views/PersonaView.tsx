@@ -20,7 +20,7 @@ import {
   ensureTextFileInDocs,
   readTextFileInDocs,
   writeTextFileInDocs,
-} from "@/lib/fs";
+} from "@/lib/os/fs";
 import { normalizeError, notifyError } from "@/lib/notify-error";
 import { queryKeys } from "@/lib/query-keys";
 

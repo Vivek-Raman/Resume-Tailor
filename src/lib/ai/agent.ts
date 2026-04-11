@@ -1,9 +1,14 @@
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { stepCountIs, tool, ToolLoopAgent } from "ai";
 import { z } from "zod";
 import { DEFAULT_AGENT_INSTRUCTIONS } from "@/lib/ai/default-instructions";
-import { APP_DOCS_DIR, fileExistsInDocs, readTextFileInDocs, writeTextFileInDocs } from "@/lib/fs";
-import { compileTexProject } from "@/lib/pdf";
+import {
+  APP_DOCS_DIR,
+  fileExistsInDocs,
+  readTextFileInDocs,
+  writeTextFileInDocs,
+} from "@/lib/os/fs";
+import { compileTexProject } from "@/lib/os/pdf";
+import { createProvider, createProviderHeaders } from "./provider";
 
 const AGENT_ID = "resume-tailor" as const;
 const AGENT_MAX_STEPS = 20;
@@ -106,24 +111,16 @@ export type CreateAgentOptions = {
 export function createAgent(options: CreateAgentOptions) {
   const instructions =
     options.instructions?.trim() || DEFAULT_AGENT_INSTRUCTIONS;
-  const provider = createOpenRouter({
-    apiKey: options.apiKey.trim(),
-    headers: {
-      "HTTP-Referer": "https://resumetailor.vivekraman.dev/",
-      "X-OpenRouter-Title": "Resume Tailor",
-      "X-OpenRouter-Categories": "writing-assistant",
-    },
-  });
+  const provider = createProvider({ apiKey: options.apiKey.trim() });
+  if (!options.modelId) {
+    throw new Error("Configure your OpenRouter model in Settings.");
+  }
   return new ToolLoopAgent({
     id: AGENT_ID,
     model: provider.chat(options.modelId),
     instructions,
     tools: createAgentTools(options.resumeIdRef),
     stopWhen: stepCountIs(AGENT_MAX_STEPS),
-    headers: {
-      "HTTP-Referer": "https://resumetailor.vivekraman.dev/",
-      "X-OpenRouter-Title": "Resume Tailor",
-      "X-OpenRouter-Categories": "writing-assistant",
-    },
+    headers: createProviderHeaders(),
   });
 }

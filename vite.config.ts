@@ -13,8 +13,20 @@ export default defineConfig(async () => ({
     },
   },
 
+  /** Monaco is huge; eager pre-bundle avoids on-demand optimize races → 504 Outdated Optimize Dep. */
+  optimizeDeps: {
+    include: ["monaco-editor", "@monaco-editor/react"],
+  },
+
   clearScreen: false,
   server: {
+    warmup: {
+      clientFiles: [
+        "./src/main.tsx",
+        "./src/lib/monaco-setup.ts",
+        "./src/components/tailor/source-editor.tsx",
+      ],
+    },
     port: 1420,
     strictPort: true,
     host: host || false,

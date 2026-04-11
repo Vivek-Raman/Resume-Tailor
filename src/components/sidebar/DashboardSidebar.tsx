@@ -28,11 +28,11 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { useDashboard } from "@/context/DashboardContext";
-import { initDirectoriesInDocs } from "@/lib/fs";
+import { initDirectoriesInDocs } from "@/lib/os/fs";
 import { queryKeys } from "@/lib/query-keys";
 import { MessageRepository } from "@/lib/db/message";
 import { ResumeRepository, type Resume } from "@/lib/db/resume";
-import { formatRelativeToNow, useTickingNow } from "@/lib/relative-time";
+import { formatRelativeToNow } from "@/lib/utils";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -47,6 +47,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useTickingNow } from "@/hooks/use-ticking-now";
 
 const RESUME_PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
