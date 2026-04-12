@@ -1,7 +1,8 @@
 "use client";
 
+import { lazy, Suspense } from "react";
+
 import { TailorChatPanel } from "@/components/tailor/ai-chat";
-import { SourceEditor } from "@/components/tailor/source-editor";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -9,7 +10,25 @@ import {
 } from "@/components/ui/resizable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDashboard } from "@/context/DashboardContext";
-import { ResumePdfPanel } from "@/components/tailor/ResumePdfPanel";
+
+const ResumePdfPanel = lazy(() =>
+  import("@/components/tailor/ResumePdfPanel").then((m) => ({
+    default: m.ResumePdfPanel,
+  })),
+);
+const SourceEditor = lazy(() =>
+  import("@/components/tailor/source-editor").then((m) => ({
+    default: m.SourceEditor,
+  })),
+);
+
+function TailorPanelFallback() {
+  return (
+    <div className="text-muted-foreground flex min-h-0 flex-1 items-center justify-center text-sm">
+      Loading…
+    </div>
+  );
+}
 
 export function TailorView() {
   const { selectedResume, tailorFreshSessionKey } = useDashboard();
@@ -25,7 +44,9 @@ export function TailorView() {
           defaultSize={58}
           minSize={30}
         >
-          <ResumePdfPanel />
+          <Suspense fallback={<TailorPanelFallback />}>
+            <ResumePdfPanel />
+          </Suspense>
         </ResizablePanel>
 
         <ResizableHandle />
@@ -58,7 +79,9 @@ export function TailorView() {
                 value="source"
                 className="mt-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-0"
               >
-                <SourceEditor />
+                <Suspense fallback={<TailorPanelFallback />}>
+                  <SourceEditor />
+                </Suspense>
               </TabsContent>
               <TabsContent
                 value="chat"

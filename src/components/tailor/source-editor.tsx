@@ -1,7 +1,12 @@
 "use client";
 
-import Editor from "@monaco-editor/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+
+const MonacoLatexEditor = lazy(() =>
+  import("@/components/tailor/monaco-latex-editor").then((m) => ({
+    default: m.MonacoLatexEditor,
+  })),
+);
 
 import { useDashboard } from "@/context/DashboardContext";
 import { fileExistsInDocs, initDirectoriesInDocs } from "@/lib/os/fs";
@@ -143,6 +148,16 @@ export function SourceEditor({ className }: { className?: string }) {
     }
   }, [resumeId, loadState, requestPdfRebuild]);
 
+  const flushSaveRef = useRef(flushSave);
+  flushSaveRef.current = flushSave;
+
+  useEffect(
+    () => () => {
+      void flushSaveRef.current();
+    },
+    [],
+  );
+
   useEffect(() => {
     if (resumeId == null || loadState !== "ready") return;
     if (text === persistedText) return;
@@ -245,22 +260,20 @@ export function SourceEditor({ className }: { className?: string }) {
         </span>
       </div>
       <div className="border-border/60 relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-md border">
-        <Editor
-          height="100%"
-          className="min-h-0"
-          theme={theme}
-          defaultLanguage="latex"
-          value={text}
-          onChange={(v) => setText(v ?? "")}
-          options={{
-            minimap: { enabled: false },
-            wordWrap: wordWrapEnabled ? "on" : "off",
-            scrollBeyondLastLine: false,
-            fontSize: 13,
-            tabSize: 2,
-            automaticLayout: true,
-          }}
-        />
+        <Suspense
+          fallback={
+            <div className="text-muted-foreground flex h-full min-h-[12rem] items-center justify-center text-sm">
+              Loading editor…
+            </div>
+          }
+        >
+          <MonacoLatexEditor
+            value={text}
+            onChange={setText}
+            theme={theme}
+            wordWrapEnabled={wordWrapEnabled}
+          />
+        </Suspense>
       </div>
     </div>
   );

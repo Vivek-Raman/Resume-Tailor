@@ -24,6 +24,7 @@ export default defineConfig(async () => ({
       clientFiles: [
         "./src/main.tsx",
         "./src/lib/monaco-setup.ts",
+        "./src/components/tailor/monaco-latex-editor.tsx",
         "./src/components/tailor/source-editor.tsx",
       ],
     },
