@@ -24,7 +24,7 @@ ROOT = Path(__file__).parent
 SIDECAR_BIN_DIR = ROOT / "src-tauri" / "bin"
 
 # Tectonic binary download
-TECTONIC_VERSION = "0.15.0+20251006"
+TECTONIC_VERSION = "0.16.8"
 TECTONIC_RELEASE_URL = "https://github.com/tectonic-typesetting/tectonic/releases/download/continuous"
 
 
