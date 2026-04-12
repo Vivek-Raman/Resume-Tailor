@@ -137,7 +137,13 @@ def run(cmd,
 def run_tauri_build():
     """Run tauri build to create the final app bundle."""
     print("\n=== Building Tauri app ===")
-    run(["npm", "run", "tauri", "build"], cwd=ROOT)
+    # Windows: npm is a .cmd shim; list-form subprocess cannot spawn it (WinError 2).
+    # Run through cmd.exe like an interactive shell does.
+    if platform.system() == "Windows":
+        cmd = ["cmd.exe", "/c", "npm", "run", "tauri", "build"]
+    else:
+        cmd = ["npm", "run", "tauri", "build"]
+    run(cmd, cwd=ROOT)
 
 
 def main():
