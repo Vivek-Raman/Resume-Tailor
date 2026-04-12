@@ -20,7 +20,11 @@ export function TailorView() {
         direction="horizontal"
         className="flex min-h-0 min-w-0 flex-1 overflow-hidden"
       >
-        <ResizablePanel className="min-h-0 min-w-0" defaultSize={58} minSize={30}>
+        <ResizablePanel
+          className="min-h-0 min-w-0"
+          defaultSize={58}
+          minSize={30}
+        >
           <ResumePdfPanel />
         </ResizablePanel>
 
@@ -36,10 +40,7 @@ export function TailorView() {
               defaultValue="chat"
               className="flex min-h-0 flex-1 flex-col gap-0"
             >
-              <TabsList
-                variant="line"
-                className="h-9 w-full shrink-0 justify-start rounded-none border-0 border-b border-border/60 bg-transparent p-0 px-2"
-              >
+              <TabsList variant="line" className="mb-1">
                 <TabsTrigger
                   value="source"
                   className="max-w-none flex-none rounded-none px-3 text-sm"

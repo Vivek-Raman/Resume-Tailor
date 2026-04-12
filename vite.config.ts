@@ -15,7 +15,7 @@ export default defineConfig(async () => ({
 
   /** Monaco is huge; eager pre-bundle avoids on-demand optimize races → 504 Outdated Optimize Dep. */
   optimizeDeps: {
-    include: ["monaco-editor", "@monaco-editor/react"],
+    include: ["monaco-editor", "@monaco-editor/react", "monaco-latex"],
   },
 
   clearScreen: false,

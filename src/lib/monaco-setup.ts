@@ -1,5 +1,6 @@
 import { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
+import { registerLaTeXLanguage } from "monaco-latex";
 
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import CssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
@@ -32,3 +33,7 @@ Object.assign(globalThis, {
 });
 
 loader.config({ monaco });
+
+if (!monaco.languages.getLanguages().some((l) => l.id === "latex")) {
+  registerLaTeXLanguage(monaco);
+}

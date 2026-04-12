@@ -1,142 +1,142 @@
 \documentclass[10pt]{article}
 
 % --- START OF CLASS LOGIC ---
-\usepackage[parfill]{parskip} 
-\usepackage{array} 
-\usepackage{ifthen} 
-\usepackage{graphicx} 
-\usepackage{geometry} 
+    \usepackage[parfill]{parskip} 
+    \usepackage{array} 
+    \usepackage{ifthen} 
+    \usepackage{graphicx} 
+    \usepackage{geometry} 
 
-\pagestyle{empty} 
+    \pagestyle{empty} 
 
-\geometry{margin=1.2cm}
+    \geometry{margin=1.2cm}
 
-% --- FONTS ---
-% Tectonic: mathdesign/Charter is pdfTeX-oriented and bold fails (tectonic#1097); else
-% use OpenType XCharter. Branch with \ifPDFTeX because bundled iftex has no \iftutex.
-\usepackage{iftex}
-\ifPDFTeX
-  \usepackage[T1]{fontenc}
-  \usepackage[charter]{mathdesign}
-\else
-  \usepackage{fontspec}
-  \defaultfontfeatures{Ligatures=TeX, HyphenChar=None}
-  % Basic renderer: avoids node-mode hyphenation quirks with OpenType under some engines.
-  \setmainfont{XCharter}[Renderer=Basic]
-\fi
+    % --- FONTS ---
+    % Tectonic: mathdesign/Charter is pdfTeX-oriented and bold fails (tectonic#1097); else
+    % use OpenType XCharter. Branch with \ifPDFTeX because bundled iftex has no \iftutex.
+    \usepackage{iftex}
+    \ifPDFTeX
+    \usepackage[T1]{fontenc}
+    \usepackage[charter]{mathdesign}
+    \else
+    \usepackage{fontspec}
+    \defaultfontfeatures{Ligatures=TeX, HyphenChar=None}
+    % Basic renderer: avoids node-mode hyphenation quirks with OpenType under some engines.
+    \setmainfont{XCharter}[Renderer=Basic]
+    \fi
 
-% No hyphenation anywhere: TeX clamps \lefthyphenmin/\righthyphenmin to 63 (values >63
-% are ignored, so 100 silently reverted to defaults and allowed "vali-dation"-style breaks).
-\usepackage[none]{hyphenat}
-\pretolerance=10000
-\tolerance=10000
-\emergencystretch=3em
-\AddToHook{begindocument/end}{%
-  \lefthyphenmin=63
-  \righthyphenmin=63
-  \hyphenpenalty=10000
-  \exhyphenpenalty=10000
-}
-% Lists / font switches can reset language parameters; re-apply each paragraph.
-\AddToHook{para/begin}{%
-  \lefthyphenmin=63
-  \righthyphenmin=63
-  \hyphenpenalty=10000
-  \exhyphenpenalty=10000
-}
+    % No hyphenation anywhere: TeX clamps \lefthyphenmin/\righthyphenmin to 63 (values >63
+    % are ignored, so 100 silently reverted to defaults and allowed "vali-dation"-style breaks).
+    \usepackage[none]{hyphenat}
+    \pretolerance=10000
+    \tolerance=10000
+    \emergencystretch=3em
+    \AddToHook{begindocument/end}{%
+    \lefthyphenmin=63
+    \righthyphenmin=63
+    \hyphenpenalty=10000
+    \exhyphenpenalty=10000
+    }
+    % Lists / font switches can reset language parameters; re-apply each paragraph.
+    \AddToHook{para/begin}{%
+    \lefthyphenmin=63
+    \righthyphenmin=63
+    \hyphenpenalty=10000
+    \exhyphenpenalty=10000
+    }
 
-\makeatletter
-\ifPDFTeX
-  \renewcommand{\bfdefault}{b}
-\fi
+    \makeatletter
+    \ifPDFTeX
+    \renewcommand{\bfdefault}{b}
+    \fi
 
-% Name and Address Commands
-\newcommand{\name}[1]{\def\@name{#1}} 
-\newcommand{\addressSep}{\textbar} 
+    % Name and Address Commands
+    \newcommand{\name}[1]{\def\@name{#1}} 
+    \newcommand{\addressSep}{\textbar} 
 
-\let \@addressone \relax
-\let \@addresstwo \relax
-\let \@addressthree \relax
+    \let \@addressone \relax
+    \let \@addresstwo \relax
+    \let \@addressthree \relax
 
-\newcommand{\address}[1]{
-    \@ifundefined{@addressone}{
-        \def \@addressone {#1}
-    }{
-        \@ifundefined{@addresstwo}{
-            \def \@addresstwo {#1}
+    \newcommand{\address}[1]{
+        \@ifundefined{@addressone}{
+            \def \@addressone {#1}
         }{
-            \def \@addressthree {#1}
+            \@ifundefined{@addresstwo}{
+                \def \@addresstwo {#1}
+            }{
+                \def \@addressthree {#1}
+            }%
+        }
+    }
+
+    \newcommand{\printaddress}[1]{
+        \begingroup
+            \def \\ { \addressSep\ } 
+            \centerline{#1} 
+        \endgroup
+        \par 
+        \vspace{0.15em}
+    }
+
+    \newcommand{\printname}{
+        \begingroup
+            \hfil{\MakeUppercase{\huge\bfseries\@name}}\hfil 
+            \smallskip\break 
+        \endgroup
+    }
+
+    % Automatic Name & Address Header
+    \let\ori@document=\document
+    \renewcommand{\document}{
+        \ori@document  
+        \printname 
+        \@ifundefined{@addressone}{}{\printaddress{\@addressone}} 
+        \@ifundefined{@addresstwo}{}{\printaddress{\@addresstwo}} 
+        \@ifundefined{@addressthree}{}{\printaddress{\@addressthree}} 
+    }
+
+    % Section Formatting
+    \newenvironment{rSection}[1]{ 
+        \medskip 
+        \MakeUppercase{\textbf{#1}} 
+        \smallskip 
+        \hrule 
+            \vspace{0.2em}
+        \begin{list}{}{ 
+            \setlength{\leftmargin}{0em} 
+        }
+        \item[] 
+    }{
+        \end{list}
+    }
+
+    % Subsection Formatting
+    \newenvironment{rSubsection}[4]{ 
+        \textbf{\MakeUppercase{#1}} \hfill \textbf{#2} 
+        \ifthenelse{\equal{#3}{}}{}{ 
+        \\ 
+        \textbf{#3} \hfill \textbf{#4} 
         }%
+        \smallskip 
+        \begin{list}{$\cdot$}{\leftmargin=1em} 
+            \setlength{\itemsep}{-0.5em} \vspace{-0.5em} 
+    }{
+        \end{list}
+        \vspace{0.5em} 
     }
-}
 
-\newcommand{\printaddress}[1]{
-    \begingroup
-        \def \\ { \addressSep\ } 
-        \centerline{#1} 
-    \endgroup
-    \par 
-    \vspace{0.15em}
-}
-
-\newcommand{\printname}{
-    \begingroup
-        \hfil{\MakeUppercase{\huge\bfseries\@name}}\hfil 
-        \smallskip\break 
-    \endgroup
-}
-
-% Automatic Name & Address Header
-\let\ori@document=\document
-\renewcommand{\document}{
-    \ori@document  
-    \printname 
-    \@ifundefined{@addressone}{}{\printaddress{\@addressone}} 
-    \@ifundefined{@addresstwo}{}{\printaddress{\@addresstwo}} 
-    \@ifundefined{@addressthree}{}{\printaddress{\@addressthree}} 
-}
-
-% Section Formatting
-\newenvironment{rSection}[1]{ 
-    \medskip 
-    \MakeUppercase{\textbf{#1}} 
-    \smallskip 
-    \hrule 
-        \vspace{0.2em}
-    \begin{list}{}{ 
-        \setlength{\leftmargin}{0em} 
+    \newenvironment{rSubsectionSimple}[1]{
+        \textbf{\MakeUppercase{#1}}
+        \smallskip
+        \begin{list}{}{\leftmargin=0em}
+            \setlength{\itemsep}{-0.5em} \vspace{-0.8em} 
+    }{
+        \end{list}
+        \vspace{0.5em} 
     }
-    \item[] 
-}{
-    \end{list}
-}
 
-% Subsection Formatting
-\newenvironment{rSubsection}[4]{ 
-    \textbf{\MakeUppercase{#1}} \hfill \textbf{#2} 
-    \ifthenelse{\equal{#3}{}}{}{ 
-    \\ 
-    \textbf{#3} \hfill \textbf{#4} 
-    }%
-    \smallskip 
-    \begin{list}{$\cdot$}{\leftmargin=1em} 
-        \setlength{\itemsep}{-0.5em} \vspace{-0.5em} 
-}{
-    \end{list}
-    \vspace{0.5em} 
-}
-
-\newenvironment{rSubsectionSimple}[1]{
-    \textbf{\MakeUppercase{#1}}
-    \smallskip
-    \begin{list}{}{\leftmargin=0em}
-        \setlength{\itemsep}{-0.5em} \vspace{-0.8em} 
-}{
-    \end{list}
-    \vspace{0.5em} 
-}
-
-\makeatother
+    \makeatother
 % --- END OF CLASS LOGIC ---
 
 

@@ -7,7 +7,8 @@ import {
   readTextFileInDocs,
   writeTextFileInDocs,
 } from "@/lib/os/fs";
-import { compileTexProject } from "@/lib/os/pdf";
+import { compileTexProject, getPdfPageCount } from "@/lib/os/pdf";
+import { readFile } from "@tauri-apps/plugin-fs";
 import { createProvider, createProviderHeaders } from "./provider";
 
 const AGENT_ID = "resume-tailor" as const;
@@ -88,11 +89,30 @@ export function createAgentTools(resumeIdRef: ResumeIdRef) {
         }
         const pdfRel = `resumes/${resumeId}/main.pdf`;
         const pdfExists = await fileExistsInDocs(pdfRel);
+        let pageCount = 0;
+        if (pdfExists) {
+          try {
+            const raw = await readFile(`${APP_DOCS_DIR}/${pdfRel}`);
+            pageCount = await getPdfPageCount(new Uint8Array(raw));
+            console.log(`compileResume: PDF page count = ${pageCount}`);
+          } catch (e) {
+            console.warn("compileResume: failed to read PDF page count", e);
+          }
+        }
+
+        if (pageCount > 1) {
+          return {
+            success: false as const,
+            exitCode: result.code,
+            log: `Compiled successfully, but PDF page count is ${pageCount}. Expected 1 page only.`,
+          };
+        }
         return {
           success: true as const,
           exitCode: result.code,
           pdfPath: pdfRel,
           pdfExists,
+          pageCount,
           log: log || undefined,
         };
       },

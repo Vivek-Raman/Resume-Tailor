@@ -36,6 +36,7 @@
     "cmdk": "^1.1.1",
     "lucide-react": "^1.7.0",
     "monaco-editor": "^0.55.1",
+    "monaco-latex": "^0.1.1",
     "motion": "^12.38.0",
     "pdfjs-dist": "5.4.296",
     "radix-ui": "^1.4.3",

@@ -10,6 +10,8 @@ import {
   resumeMainTexRelativePath,
   writeResumeMainTex,
 } from "@/lib/os/source";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 const SAVE_DEBOUNCE_MS = 500;
@@ -43,6 +45,7 @@ export function SourceEditor({ className }: { className?: string }) {
   >("idle");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [wordWrapEnabled, setWordWrapEnabled] = useState(true);
 
   const textRef = useRef(text);
   textRef.current = text;
@@ -219,26 +222,39 @@ export function SourceEditor({ className }: { className?: string }) {
         className,
       )}
     >
-      <div className="text-muted-foreground flex min-h-5 items-center justify-end gap-2 px-1 text-xs tabular-nums">
-        {saving ? (
-          <span>Saving…</span>
-        ) : dirty ? (
-          <span>Unsaved changes</span>
-        ) : (
-          <span>Saved</span>
-        )}
+      <div className="text-muted-foreground flex min-h-5 items-center justify-between gap-3 px-1 text-xs tabular-nums">
+        <Label
+          htmlFor="source-editor-word-wrap"
+          className="flex cursor-pointer items-center gap-2 font-normal"
+        >
+          <Checkbox
+            id="source-editor-word-wrap"
+            checked={wordWrapEnabled}
+            onCheckedChange={(c) => setWordWrapEnabled(c === true)}
+          />
+          Wrap text
+        </Label>
+        <span className="shrink-0">
+          {saving ? (
+            <span>Saving…</span>
+          ) : dirty ? (
+            <span>Unsaved changes</span>
+          ) : (
+            <span>Saved</span>
+          )}
+        </span>
       </div>
       <div className="border-border/60 relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-md border">
         <Editor
           height="100%"
           className="min-h-0"
           theme={theme}
-          defaultLanguage="plaintext"
+          defaultLanguage="latex"
           value={text}
           onChange={(v) => setText(v ?? "")}
           options={{
             minimap: { enabled: false },
-            wordWrap: "on",
+            wordWrap: wordWrapEnabled ? "on" : "off",
             scrollBeyondLastLine: false,
             fontSize: 13,
             tabSize: 2,
