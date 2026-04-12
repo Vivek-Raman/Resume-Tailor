@@ -25,8 +25,7 @@ SIDECAR_BIN_DIR = ROOT / "src-tauri" / "bin"
 
 # Tectonic binary download
 TECTONIC_VERSION = "0.16.8"
-TECTONIC_RELEASE_URL = "https://github.com/tectonic-typesetting/tectonic/releases/download/continuous"
-
+TECTONIC_RELEASE_URL = f"https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40{TECTONIC_VERSION}"
 
 def get_target_triple() -> str:
     """Return the Tauri target triple for the current platform."""
