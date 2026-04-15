@@ -13,7 +13,7 @@ export type OpenRouterModelEntry = {
  * `createOpenRouter({ apiKey })` from `@openrouter/ai-sdk-provider`.
  */
 export async function fetchOpenRouterModels(): Promise<OpenRouterModelEntry[]> {
-  const url = `${OPENROUTER_API_BASE}/models`;
+  const url = `${OPENROUTER_API_BASE}/models?output_modalities=text&supported_parameters=tools`;
   const res = await fetch(url);
 
   if (!res.ok) {
