@@ -143,5 +143,6 @@ export function createAgent(options: CreateAgentOptions) {
     stopWhen: stepCountIs(AGENT_MAX_STEPS),
     headers: createProviderHeaders(),
     timeout: { totalMs: 600_000 },
+    maxOutputTokens: 16000,
   });
 }

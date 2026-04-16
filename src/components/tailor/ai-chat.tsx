@@ -31,6 +31,7 @@ import {
   getOpenRouterApiKey,
   getOpenRouterSelectedModel,
 } from "@/lib/config/store";
+import { notifyErrorFromUnknown } from "@/lib/notify-error";
 import { queryKeys } from "@/lib/query-keys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isReasoningUIPart, isToolUIPart } from "ai";
@@ -280,30 +281,35 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
     async (message: PromptInputMessage) => {
       if (!message.text.trim()) return;
       clearError();
+      const text = message.text;
       setInput("");
       if (messages.length === 0 && resumeId == null) {
         setPendingFirstMessage(true);
         try {
-          const companyName = await extractCompanyName(message.text);
+          const companyName = await extractCompanyName(text);
           const created_at = new Date().toISOString();
           const newId = await createResume({
             created_at,
-            job_summary: message.text,
+            job_summary: text,
             company_name: companyName,
           });
           resumeIdRef.current = newId;
           pendingResumeIdRef.current = newId;
           pendingResumeMetaRef.current = {
             created_at,
-            job_summary: message.text,
+            job_summary: text,
             company_name: companyName,
           };
           void queryClient.invalidateQueries({ queryKey: ["resumes"] });
+        } catch (err) {
+          setInput(text);
+          notifyErrorFromUnknown(err, { duration: Infinity });
+          return;
         } finally {
           setPendingFirstMessage(false);
         }
       }
-      return sendMessage({ text: message.text });
+      return sendMessage({ text });
     },
     [
       sendMessage,

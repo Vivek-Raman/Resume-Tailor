@@ -38,6 +38,7 @@ export async function extractCompanyName(message: string) {
       },
     ],
     headers: createProviderHeaders(),
+    maxOutputTokens: 128,
   });
   return (response.content[response.content.length - 1] as LanguageModelV3Text)
     .text;

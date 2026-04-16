@@ -1,6 +1,6 @@
 [package]
 name = "resume-tailor"
-version = "1.2.2"
+version = "1.2.3"
 description = "Tailor your resume to job descriptions with AI assistance."
 authors = ["vivekraman.dev"]
 edition = "2021"
