@@ -142,5 +142,6 @@ export function createAgent(options: CreateAgentOptions) {
     tools: createAgentTools(options.resumeIdRef),
     stopWhen: stepCountIs(AGENT_MAX_STEPS),
     headers: createProviderHeaders(),
+    timeout: { totalMs: 600_000 },
   });
 }

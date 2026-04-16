@@ -112,7 +112,7 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     experimental_throttle,
     transport,
     onError: (err) => {
-      notifyErrorFromUnknown(err);
+      notifyErrorFromUnknown(err, { duration: Infinity });
       onUserError?.(err);
     },
   });
