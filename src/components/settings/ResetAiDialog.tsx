@@ -18,8 +18,8 @@ export function ResetAiDialog() {
     handleResetConfirm,
   } = useAiSettings();
   return (
-    <Dialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
-      <DialogContent showCloseButton>
+    <Dialog open={resetDialogOpen} onOpenChange={(open) => { if (!saving) setResetDialogOpen(open); }}>
+      <DialogContent showCloseButton={!saving}>
         <DialogHeader>
           <DialogTitle>Reset AI settings?</DialogTitle>
           <DialogDescription>
@@ -42,7 +42,7 @@ export function ResetAiDialog() {
             disabled={saving}
             onClick={() => void handleResetConfirm()}
           >
-            {saving ? "Resetting…" : "Reset"}
+            {saving ? "Resetting…" : "Reset AI connection"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -21,6 +21,14 @@ export default defineConfig(async () => ({
   /** Monaco is huge; eager pre-bundle avoids on-demand optimize races → 504 Outdated Optimize Dep. */
   optimizeDeps: {
     include: ["monaco-editor", "@monaco-editor/react", "monaco-latex"],
+    // Worker imports need Vite's worker transform rather than dependency bundling.
+    exclude: [
+      "monaco-editor/esm/vs/editor/editor.worker.js?worker",
+      "monaco-editor/esm/vs/language/css/css.worker.js?worker",
+      "monaco-editor/esm/vs/language/html/html.worker.js?worker",
+      "monaco-editor/esm/vs/language/json/json.worker.js?worker",
+      "monaco-editor/esm/vs/language/typescript/ts.worker.js?worker",
+    ],
   },
 
   clearScreen: false,

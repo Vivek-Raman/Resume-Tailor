@@ -14,6 +14,7 @@ function TailorPanelFallback() {
 export function TailorView() {
   const { selectedResume, tailorFreshSessionKey } = useDashboard();
   const [activeTab, setActiveTab] = useState("chat");
+  const [sourceOpened, setSourceOpened] = useState(false);
   useEffect(() => { setActiveTab("chat"); }, [tailorFreshSessionKey]);
   const workspaceRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -26,7 +27,7 @@ export function TailorView() {
   // Keep chat and source mounted while changing tabs so drafts and responses survive.
   return (
     <div ref={workspaceRef} className="@container/tailor flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col gap-0">
+      <Tabs value={activeTab} onValueChange={(tab) => { setActiveTab(tab); if (tab === "source") setSourceOpened(true); }} className="flex min-h-0 flex-1 flex-col gap-0">
         <div className="shrink-0 border-b px-3">
           <TabsList variant="line" className="h-11 gap-1" aria-label="Resume workspace">
             <TabsTrigger value="chat" className="px-4">Chat</TabsTrigger>
@@ -41,7 +42,7 @@ export function TailorView() {
           <ResizableHandle withHandle className="@max-[759px]/tailor:hidden" aria-label="Resize PDF preview and editor" />
           <ResizablePanel defaultSize="45%" minSize="30%" className="flex min-h-0 min-w-0 flex-col">
             <TabsContent forceMount value="source" className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden data-[state=inactive]:hidden">
-              <Suspense fallback={<TailorPanelFallback />}><SourceEditor key={selectedResume?.id ?? "new"} /></Suspense>
+              {sourceOpened && <Suspense fallback={<TailorPanelFallback />}><SourceEditor key={selectedResume?.id ?? "new"} /></Suspense>}
             </TabsContent>
             <TabsContent forceMount value="chat" className={`m-0 flex min-h-0 flex-1 flex-col overflow-hidden ${activeTab === "source" ? "hidden" : ""}`}>
               <TailorChatPanel key={selectedResume?.id ?? `new-${tailorFreshSessionKey}`} />

@@ -95,7 +95,6 @@ export function ResumePdfPanel() {
     const reportPdfError = (message: string) => {
       if (version !== buildVersion.current) return;
       setPdfError(message);
-      notifyError(message);
     };
     try {
       await initDirectoriesInDocs();
@@ -176,7 +175,6 @@ export function ResumePdfPanel() {
   const handlePdfLoadError = useCallback((err: Error) => {
     const message = err.message || "Failed to load PDF preview.";
     setPdfError(message);
-    notifyError(message);
     setPdfData(null);
     setNumPages(null);
   }, []);
@@ -324,7 +322,7 @@ export function ResumePdfPanel() {
         </div>
       </div>
 
-      <Dialog open={saveTemplateOpen} onOpenChange={setSaveTemplateOpen}>
+      <Dialog open={saveTemplateOpen} onOpenChange={(open) => { if (!saveTemplateBusy) setSaveTemplateOpen(open); }}>
         <DialogContent showCloseButton={!saveTemplateBusy}>
           <DialogHeader>
             <DialogTitle>Save as template</DialogTitle>

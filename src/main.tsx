@@ -19,7 +19,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
             <App />
           </BrowserRouter>
           </UpdateProvider>
-          <Toaster richColors closeButton position="top-center" />
+          <Toaster richColors closeButton position="bottom-right" />
         </UserProvider>
       </TooltipProvider>
     </AppQueryProvider>

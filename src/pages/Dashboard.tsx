@@ -12,7 +12,11 @@ function WorkspaceHeader() {
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4">
       <SidebarTrigger />
-      <span className="min-w-0 truncate text-sm font-medium">{title}</span>
+      {currentView === "tailor" ? (
+        <h1 className="min-w-0 truncate text-sm font-medium">{title}</h1>
+      ) : (
+        <span className="min-w-0 truncate text-sm font-medium">{title}</span>
+      )}
       {currentView === "tailor" && <span className="text-muted-foreground ml-auto shrink-0 text-xs">Tailor resume</span>}
     </header>
   );

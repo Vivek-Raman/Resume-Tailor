@@ -80,7 +80,8 @@ export function DashboardSidebar() {
         queryKey: ["resumes", "latest"],
       });
       if (selectedResume?.id === id) {
-        startNewTailorSession();
+        if (currentView === "tailor") startNewTailorSession();
+        else setSelectedResume(null);
       }
       setDeleteTarget(null);
     },
