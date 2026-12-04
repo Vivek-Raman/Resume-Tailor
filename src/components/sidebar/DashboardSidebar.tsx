@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Search, Settings } from "lucide-react";
+import { FilePlus2, Home, Search, Settings, SlidersHorizontal, Trash2, UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 
@@ -24,9 +24,12 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuAction,
   SidebarSeparator,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { useSidebar } from "@/components/ui/sidebar-context";
+import { notifyErrorFromUnknown } from "@/lib/notify-error";
 import { useDashboard } from "@/context/DashboardContext";
 import { initDirectoriesInDocs } from "@/lib/os/fs";
 import { queryKeys } from "@/lib/query-keys";
@@ -54,8 +57,11 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export function DashboardSidebar() {
   const nowMs = useTickingNow();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const closeNavigation = () => { if (isMobile) setOpenMobile(false); };
   const queryClient = useQueryClient();
   const {
+    currentView,
     setCurrentView,
     selectedResume,
     setSelectedResume,
@@ -72,10 +78,12 @@ export function DashboardSidebar() {
         queryKey: ["resumes", "latest"],
       });
       if (selectedResume?.id === id) {
-        setSelectedResume(null);
+        if (currentView === "tailor") startNewTailorSession();
+        else setSelectedResume(null);
       }
       setDeleteTarget(null);
     },
+    onError: (error) => notifyErrorFromUnknown(error),
   });
 
   useEffect(() => {
@@ -85,7 +93,7 @@ export function DashboardSidebar() {
     return () => window.clearTimeout(t);
   }, [resumeSearchInput]);
 
-  const { isSuccess: dbReady } = useQuery({
+  const { isSuccess: dbReady, isError: dbError, refetch: retryDb } = useQuery({
     queryKey: queryKeys.resumeDbInit(),
     queryFn: async () => {
       await initDirectoriesInDocs();
@@ -98,6 +106,8 @@ export function DashboardSidebar() {
 
   const {
     data,
+    isError: resumesError,
+    refetch: retryResumes,
     isPending,
     isFetchingNextPage,
     hasNextPage,
@@ -136,11 +146,8 @@ export function DashboardSidebar() {
   return (
     <Sidebar collapsible="offcanvas">
       <SidebarHeader className="flex min-w-0 w-full flex-row items-center gap-2">
-        <SidebarTrigger />
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="editorial-title min-w-0 flex-1 truncate text-sm leading-tight">
-            Resume Tailor
-          </span>
+          <button type="button" className="editorial-title min-w-0 flex-1 truncate text-left text-base leading-tight" onClick={() => { setCurrentView(""); closeNavigation(); }}>Resume Tailor</button>
           <span
             className="shrink-0 rounded border border-border bg-muted/60 px-1.5 py-0.5 font-sans text-[10px] font-medium text-muted-foreground"
             title="Development build"
@@ -148,6 +155,7 @@ export function DashboardSidebar() {
             {import.meta.env.DEV ? "dev" : "beta"}
           </span>
         </div>
+        <SidebarTrigger className="md:hidden" aria-label="Close navigation" />
         <Button variant="ghost" size="icon" className="shrink-0" asChild>
           <Link to="/settings" aria-label="Settings">
             <Settings />
@@ -155,6 +163,7 @@ export function DashboardSidebar() {
         </Button>
       </SidebarHeader>
       <SidebarContent>
+        <nav aria-label="Workspace navigation">
         <SidebarGroup>
           <SidebarGroupLabel className="tracking-wide">
             Actions
@@ -162,32 +171,43 @@ export function DashboardSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton
-                  type="button"
-                  onClick={startNewTailorSession}
-                >
-                  Create resume for a job
+                <SidebarMenuButton type="button" isActive={currentView === ""} aria-current={currentView === "" ? "page" : undefined} onClick={() => { setCurrentView(""); closeNavigation(); }}>
+                  <Home aria-hidden /><span>Overview</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   type="button"
-                  onClick={() => setCurrentView("persona")}
+                  isActive={currentView === "tailor" && selectedResume === null}
+                  onClick={() => { startNewTailorSession(); closeNavigation(); }}
                 >
-                  <span className="min-w-0 truncate">Update persona</span>
+                  <FilePlus2 aria-hidden />Create a resume
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   type="button"
-                  onClick={() => setCurrentView("instructions")}
+                  isActive={currentView === "persona"}
+                  aria-current={currentView === "persona" ? "page" : undefined}
+                  onClick={() => { setCurrentView("persona"); closeNavigation(); }}
                 >
-                  <span className="min-w-0 truncate">Update instructions</span>
+                  <UserRound aria-hidden /><span className="min-w-0 truncate">Persona</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  type="button"
+                  isActive={currentView === "instructions"}
+                  aria-current={currentView === "instructions" ? "page" : undefined}
+                  onClick={() => { setCurrentView("instructions"); closeNavigation(); }}
+                >
+                  <SlidersHorizontal aria-hidden /><span className="min-w-0 truncate">Instructions</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        </nav>
         <SidebarSeparator />
         <SidebarGroup className="min-h-0 flex-1">
           <SidebarGroupLabel className="tracking-wide">
@@ -206,13 +226,18 @@ export function DashboardSidebar() {
                 aria-label="Search resumes"
               />
             </InputGroup>
-            {resumesLoading ? (
+            {dbError || resumesError ? (
+              <div role="alert" className="space-y-2 px-2 text-sm">
+                <p>Could not load resumes.</p>
+                <Button variant="outline" size="sm" onClick={() => void (dbError ? retryDb() : retryResumes())}>Try again</Button>
+              </div>
+            ) : resumesLoading ? (
               <p className="px-2 text-xs text-muted-foreground">Loading…</p>
             ) : resumes.length === 0 ? (
               <p className="px-2 text-xs text-muted-foreground">
                 {debouncedSearch.trim()
                   ? "No matching resumes."
-                  : "No resumes yet."}
+                  : "Your resumes will appear here after you start a chat."}
               </p>
             ) : (
               <>
@@ -223,30 +248,31 @@ export function DashboardSidebar() {
                         <ContextMenuTrigger asChild>
                           <SidebarMenuButton
                             type="button"
-                            isActive={selectedResume?.id === r.id}
-                            className="justify-between gap-2"
+                            isActive={currentView === "tailor" && selectedResume?.id === r.id}
+                            className="h-auto min-h-12 pr-8"
+                            title={r.company_name?.trim() || "Untitled resume"}
                             onClick={() => {
                               setSelectedResume(r);
                               setCurrentView("tailor");
+                              closeNavigation();
                             }}
                           >
-                            <span className="min-w-0 flex-1 truncate">
-                              {`${r.id} - ${r.company_name?.trim() || "—"}`}
-                            </span>
-                            <span className="min-w-0 shrink truncate text-right text-xs text-muted-foreground tabular-nums">
-                              {formatRelativeToNow(r.created_at, nowMs)}
+                            <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                              <span className="w-full truncate">{r.company_name?.trim() || "Untitled resume"}</span>
+                              <span className="text-xs font-normal text-muted-foreground">{formatRelativeToNow(r.created_at, nowMs)}</span>
                             </span>
                           </SidebarMenuButton>
                         </ContextMenuTrigger>
                         <ContextMenuContent>
                           <ContextMenuItem
                             variant="destructive"
-                            onSelect={() => setDeleteTarget(r)}
+                            onSelect={() => { deleteResume.reset(); setDeleteTarget(r); }}
                           >
-                            Delete chat
+                            Delete resume
                           </ContextMenuItem>
                         </ContextMenuContent>
                       </ContextMenu>
+                      <SidebarMenuAction aria-label={`Delete resume for ${r.company_name?.trim() || "untitled company"}`} title="Delete resume" className="top-3 size-7" onClick={() => { deleteResume.reset(); setDeleteTarget(r); }}><Trash2 aria-hidden /></SidebarMenuAction>
                     </SidebarMenuItem>
                   ))}
                 </SidebarMenu>
@@ -270,17 +296,18 @@ export function DashboardSidebar() {
       <Dialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
+          if (!open && !deleteResume.isPending) setDeleteTarget(null);
         }}
       >
-        <DialogContent showCloseButton>
+        <DialogContent showCloseButton={!deleteResume.isPending}>
           <DialogHeader>
-            <DialogTitle>Delete chat?</DialogTitle>
+            <DialogTitle>Delete resume?</DialogTitle>
             <DialogDescription>
               This permanently deletes this resume and its chat. You cannot undo
               this action.
             </DialogDescription>
           </DialogHeader>
+          {deleteResume.isError && <p role="alert" className="text-destructive text-sm">Could not delete this resume. Try again.</p>}
           <DialogFooter>
             <Button
               type="button"
@@ -296,7 +323,7 @@ export function DashboardSidebar() {
               onClick={confirmDelete}
               disabled={deleteResume.isPending}
             >
-              {deleteResume.isPending ? "Deleting…" : "Delete"}
+              {deleteResume.isPending ? "Deleting…" : "Delete resume"}
             </Button>
           </DialogFooter>
         </DialogContent>

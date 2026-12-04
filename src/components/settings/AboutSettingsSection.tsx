@@ -17,10 +17,10 @@ export function AboutSettingsSection() {
         </p>
       </div>
       <p className="text-muted-foreground text-sm leading-relaxed">
-        Tailor your resume to job descriptions with local AI assistance.
+        Tailor your resume to job descriptions with AI assistance. Resume files and conversations are stored on this device.
       </p>
       <div className="space-y-2">
-        <p className="text-muted-foreground text-[0.65rem] font-medium tracking-[0.2em] uppercase">
+        <p className="text-muted-foreground text-sm font-medium">
           Author
         </p>
         <a

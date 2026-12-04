@@ -1,8 +1,9 @@
 import "./App.css";
 
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
+import { useSystemTheme } from "@/hooks/use-system-theme";
 import { useUser } from "@/context/UserContext";
 import { Dashboard } from "@/pages/Dashboard";
 
@@ -12,7 +13,7 @@ const Settings = lazy(() =>
 
 function RouteFallback() {
   return (
-    <div className="text-muted-foreground flex min-h-svh items-center justify-center text-sm">
+    <div role="status" className="text-muted-foreground flex min-h-svh items-center justify-center text-sm">
       Loading…
     </div>
   );
@@ -21,7 +22,7 @@ function RouteFallback() {
 function RootRedirect() {
   const { apiKeyConfigured } = useUser();
   if (apiKeyConfigured === null) {
-    return null;
+    return <RouteFallback />;
   }
   if (apiKeyConfigured) {
     return <Navigate to="/dashboard" replace />;
@@ -30,12 +31,18 @@ function RootRedirect() {
 }
 
 function App() {
+  const dark = useSystemTheme();
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    document.documentElement.style.colorScheme = dark ? "dark" : "light";
+  }, [dark]);
   return (
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
   );

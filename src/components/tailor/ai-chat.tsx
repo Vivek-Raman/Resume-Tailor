@@ -43,14 +43,14 @@ export function TailorChatPanel() {
   const resumeId = selectedResume?.id;
   const shouldLoadMessages = resumeId != null;
 
-  const { data: creds, isPending: credsPending } = useQuery({
+  const { data: creds, isPending: credsPending, isError: credsError, refetch: retryCredentials } = useQuery({
     queryKey: queryKeys.ai.chatCredentials(),
     queryFn: getAiSettings,
   });
 
   const apiKeyConfigured = Boolean(creds && isAiConfigured(creds));
 
-  const { data: dbMessages, isSuccess } = useQuery({
+  const { data: dbMessages, isSuccess, isError: messagesError, refetch: retryMessages } = useQuery({
     queryKey: queryKeys.messages.byResume(resumeId ?? 0),
     queryFn: () => MessageRepository.getByResumeId(resumeId!),
     enabled: shouldLoadMessages && !credsPending && apiKeyConfigured,
@@ -62,6 +62,13 @@ export function TailorChatPanel() {
         Loading…
       </div>
     );
+  }
+
+  if (credsError || messagesError) {
+    return <div role="alert" className="m-auto space-y-3 p-6 text-center text-sm">
+      <p>{credsError ? "Could not load your AI connection." : "Could not load this conversation."}</p>
+      <Button variant="outline" onClick={() => void (credsError ? retryCredentials() : retryMessages())}>Try again</Button>
+    </div>;
   }
 
   if (!apiKeyConfigured) {
@@ -206,7 +213,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
     setSelectedResume,
     requestPdfRebuild,
   } = useDashboard();
-  const { messages, sendMessage, status, stop, clearError, resumeIdRef } =
+  const { messages, sendMessage, status, stop, error, regenerate, clearError, resumeIdRef } =
     useAgentChat({
       resumeId: resumeId ?? null,
       initialMessages,
@@ -230,7 +237,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
   useEffect(() => {
     const prev = prevStatusRef.current;
     prevStatusRef.current = status;
-    if (prev !== "streaming" || (status !== "ready" && status !== "error")) {
+    if ((prev !== "streaming" && prev !== "submitted") || (status !== "ready" && status !== "error")) {
       return;
     }
 
@@ -256,7 +263,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
         queryKey: queryKeys.messages.byResume(id),
       });
       requestPdfRebuild();
-    })();
+    })().catch((error) => notifyErrorFromUnknown(error, { duration: Infinity }));
   }, [
     status,
     messages,
@@ -268,11 +275,11 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
 
   const handleSubmit = useCallback(
     async (message: PromptInputMessage) => {
-      if (!message.text.trim()) return;
+      if (!message.text.trim() || pendingFirstMessage || status === "streaming" || status === "submitted") return;
       clearError();
       const text = message.text;
       setInput("");
-      if (messages.length === 0 && resumeId == null) {
+      if (messages.length === 0 && resumeId == null && pendingResumeIdRef.current == null) {
         setPendingFirstMessage(true);
         try {
           const companyName = await extractCompanyName(text);
@@ -298,10 +305,17 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
           setPendingFirstMessage(false);
         }
       }
-      return sendMessage({ text });
+      try {
+        await sendMessage({ text });
+      } catch (error) {
+        setInput(text);
+        notifyErrorFromUnknown(error);
+      }
     },
     [
       sendMessage,
+      pendingFirstMessage,
+      status,
       clearError,
       createResume,
       messages.length,
@@ -323,15 +337,14 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
           {messages.length === 0 ? (
             <ConversationEmptyState>
               <div className="text-muted-foreground">
-                <MessageSquare className="mx-auto size-12" aria-hidden />
+                <MessageSquare className="mx-auto size-8" aria-hidden />
               </div>
               <div className="space-y-1">
-                <h3 className="editorial-title text-base font-semibold text-foreground">
-                  Start tailoring
-                </h3>
+                <h2 className="text-lg font-semibold text-foreground">
+                  Start with the job description
+                </h2>
                 <p className="text-muted-foreground text-sm">
-                  Ask for bullet rewrites, keyword alignment, or a full pass on
-                  your resume.
+                  Paste the role and requirements below. The assistant uses your persona to tailor the resume, then you can ask for changes.
                 </p>
               </div>
             </ConversationEmptyState>
@@ -353,19 +366,27 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
         <ConversationScrollButton />
       </Conversation>
 
+      {error && <div role="alert" className="bg-destructive/5 space-y-2 rounded-md border border-destructive/25 p-3 text-sm">
+        <p>The assistant could not finish its response. Check your connection and AI settings, then try again.</p>
+        <Button size="sm" variant="outline" onClick={() => { clearError(); void regenerate(); }}>Retry response</Button>
+      </div>}
+      {effectiveStatus === "submitted" && <p role="status" className="text-muted-foreground text-xs">{pendingFirstMessage ? "Creating your resume…" : "Waiting for the assistant…"}</p>}
       <div>
         <PromptInput
-          className="border-0 shadow-none"
+          className="bg-background shadow-none"
           onSubmit={(msg) => void handleSubmit(msg)}
         >
           <PromptInputTextarea
-            autoFocus
-            placeholder="Paste the job description or request edits. Use Cmd+Enter to submit."
+            aria-label="Message to the tailoring assistant"
+            aria-describedby="chat-submit-help"
+            placeholder={messages.length === 0 ? "Paste a job description…" : "Ask for changes to your resume…"}
             value={input}
-            rows={10}
+            rows={5}
+            className="max-h-[35dvh] min-h-28 resize-none"
             onChange={(e) => setInput(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (
+                e.nativeEvent.isComposing ||
                 e.key !== "Enter" ||
                 !(e.metaKey || e.ctrlKey) ||
                 !input.trim() ||
@@ -379,7 +400,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
           />
           <PromptInputSubmit
             disabled={
-              submitDisabled &&
+              pendingFirstMessage || submitDisabled &&
               effectiveStatus !== "submitted" &&
               effectiveStatus !== "streaming"
             }
@@ -387,6 +408,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
             status={effectiveStatus}
           />
         </PromptInput>
+        <p id="chat-submit-help" className="text-muted-foreground mt-2 text-xs">Ctrl+Enter or ⌘+Enter to send. Enter adds a new line.</p>
       </div>
     </div>
   );

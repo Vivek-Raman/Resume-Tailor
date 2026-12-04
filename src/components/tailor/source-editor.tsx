@@ -51,6 +51,7 @@ export function SourceEditor({ className }: { className?: string }) {
     "idle" | "loading" | "ready" | "missing" | "error"
   >("idle");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saveError, setSaveError] = useState(false);
   const saveQueue = useRef(Promise.resolve());
   const [saving, setSaving] = useState(false);
@@ -136,7 +137,7 @@ export function SourceEditor({ className }: { className?: string }) {
     return () => {
       cancelled = true;
     };
-  }, [resumeId, requestPdfRebuild]);
+  }, [resumeId, requestPdfRebuild, loadAttempt]);
 
   const flushSave = useCallback(async () => {
     if (resumeId == null || loadState !== "ready") return;
@@ -220,8 +221,7 @@ export function SourceEditor({ className }: { className?: string }) {
           className,
         )}
       >
-        No <code className="text-foreground mx-1 text-xs">main.tex</code> for
-        this resume yet.
+        No LaTeX source yet. Ask the assistant in Chat to create this resume.
       </div>
     );
   }
@@ -229,12 +229,15 @@ export function SourceEditor({ className }: { className?: string }) {
   if (loadState === "error") {
     return (
       <div
+        role="alert"
         className={cn(
-          "text-destructive flex min-h-0 flex-1 items-center justify-center px-5 py-8 text-center text-sm",
+          "flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-5 py-8 text-center text-sm",
           className,
         )}
       >
-        {loadError ?? "Could not load source."}
+        <p>Could not load the LaTeX source.</p>
+        <p className="text-muted-foreground max-w-sm break-words">{loadError}</p>
+        <Button variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Try again</Button>
       </div>
     );
   }

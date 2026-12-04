@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 function SettingsInner() {
   const navigate = useNavigate();
   const {
+    apiKeySaved,
     loading,
     loadError,
     saveError,
@@ -27,9 +28,6 @@ function SettingsInner() {
     canSubmitAiSettings,
   } = useAiSettings();
 
-  const showBack =
-    typeof window !== "undefined" && window.history.length > 1;
-
   const tabTriggerClass =
     "h-auto flex-1 basis-0 rounded-none px-2 py-3.5 text-sm font-medium tracking-wide group-data-[orientation=horizontal]/tabs:after:-bottom-px sm:px-5";
 
@@ -37,11 +35,12 @@ function SettingsInner() {
     <main className="settings-page text-foreground min-h-svh antialiased">
       <ResetAiDialog />
 
-      <div className="mx-auto w-full max-w-xl px-5 py-10 md:px-10 md:py-16">
+      <div className="mx-auto w-full max-w-2xl px-5 py-8 md:px-10 md:py-12">
         <EditorialPageHeader
           title="Settings"
-          showBack={showBack}
-          onBack={() => navigate(-1)}
+          description={apiKeySaved ? "Manage your AI connection and local conversations." : "Choose your AI endpoint and model, then save to start tailoring."}
+          showBack
+          onBack={() => navigate("/dashboard")}
         />
 
         <Tabs defaultValue="ai" className="gap-0">
@@ -67,7 +66,7 @@ function SettingsInner() {
             <form onSubmit={handleSave} className="space-y-8">
               <div className="space-y-4">
                 {loadError ? (
-                  <p className="text-destructive text-sm">{loadError}</p>
+                  <p role="alert" className="text-destructive text-sm">{loadError}</p>
                 ) : null}
                 {loading ? (
                   <p className="text-muted-foreground text-sm">Loading…</p>
@@ -77,10 +76,10 @@ function SettingsInner() {
                 <AiModelPicker />
 
                 {saveError ? (
-                  <p className="text-destructive text-sm">{saveError}</p>
+                  <p role="alert" className="text-destructive text-sm">{saveError}</p>
                 ) : null}
                 {saveMessage ? (
-                  <p className="text-muted-foreground text-sm">{saveMessage}</p>
+                  <p role="status" className="text-muted-foreground text-sm">{saveMessage}</p>
                 ) : null}
               </div>
 
@@ -95,7 +94,7 @@ function SettingsInner() {
                     !canSubmitAiSettings
                   }
                 >
-                  {saving ? "Saving…" : "Save"}
+                  {saving ? "Saving…" : apiKeySaved ? "Save changes" : "Save and start tailoring"}
                 </Button>
                 <Button
                   type="button"
@@ -104,7 +103,7 @@ function SettingsInner() {
                   disabled={loading || saving}
                   onClick={() => setResetDialogOpen(true)}
                 >
-                  Reset
+                  Reset AI connection
                 </Button>
               </div>
             </form>
