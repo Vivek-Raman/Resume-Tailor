@@ -31,7 +31,7 @@ function SettingsInner() {
     typeof window !== "undefined" && window.history.length > 1;
 
   const tabTriggerClass =
-    "flex-1 basis-0 px-2 py-3.5 text-sm font-medium tracking-wide sm:px-5";
+    "h-auto flex-1 basis-0 rounded-none px-2 py-3.5 text-sm font-medium tracking-wide group-data-[orientation=horizontal]/tabs:after:-bottom-px sm:px-5";
 
   return (
     <main className="settings-page text-foreground min-h-svh antialiased">
@@ -47,7 +47,7 @@ function SettingsInner() {
         <Tabs defaultValue="ai" className="gap-0">
           <TabsList
             variant="line"
-            className="mb-10 flex h-auto w-full max-w-full flex-nowrap justify-between gap-0 rounded-none border-0 border-b border-border/60 bg-transparent p-0"
+            className="mb-10 flex w-full max-w-full flex-nowrap justify-between gap-0 rounded-none border-0 border-b border-border/60 bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto"
           >
             <TabsTrigger value="ai" className={tabTriggerClass}>
               AI
