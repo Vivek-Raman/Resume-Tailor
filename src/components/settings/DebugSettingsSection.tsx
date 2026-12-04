@@ -78,7 +78,7 @@ export function DebugSettingsSection() {
         statement per run.
       </p>
       <div className="space-y-2">
-        <p className="text-muted-foreground text-[0.65rem] font-medium tracking-[0.2em] uppercase">
+        <p className="text-muted-foreground text-sm font-medium">
           Filesystem
         </p>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
@@ -94,7 +94,7 @@ export function DebugSettingsSection() {
             {openingDocs ? "Opening…" : "Show app documents folder"}
           </Button>
           <p className="text-muted-foreground max-w-xl text-xs leading-relaxed">
-            Opens <span className="font-mono">{APP_DOCS_DIR}</span> in the
+            Opens <span className="break-all font-mono">{APP_DOCS_DIR}</span> in the
             system file manager.
           </p>
         </div>
@@ -123,10 +123,11 @@ export function DebugSettingsSection() {
         </Button>
       </div>
       <div className="space-y-2">
-        <p className="text-muted-foreground text-[0.65rem] font-medium tracking-[0.2em] uppercase">
+        <p className="text-muted-foreground text-sm font-medium">
           Query
         </p>
         <Textarea
+          aria-label="SQL query"
           ref={sqlTextareaRef}
           value={sql}
           onChange={(e) => setSql(e.target.value)}
@@ -148,7 +149,7 @@ export function DebugSettingsSection() {
           disabled={busy || !sql.trim()}
           onClick={() => void run()}
         >
-          {busy ? "Running…" : "Run"}
+          {busy ? "Running…" : "Run query"}
         </Button>
         <p className="text-muted-foreground text-xs sm:text-right">
           Ctrl+Enter or ⌘+Enter
@@ -157,7 +158,7 @@ export function DebugSettingsSection() {
 
       {error ? (
         <div className="space-y-2">
-          <p className="text-muted-foreground text-[0.65rem] font-medium tracking-[0.2em] uppercase">
+          <p className="text-muted-foreground text-sm font-medium">
             Error
           </p>
           <pre className="bg-destructive/10 text-destructive max-h-80 overflow-auto rounded-lg px-3 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
@@ -168,7 +169,7 @@ export function DebugSettingsSection() {
 
       {output !== null && !error ? (
         <div className="space-y-2">
-          <p className="text-muted-foreground text-[0.65rem] font-medium tracking-[0.2em] uppercase">
+          <p className="text-muted-foreground text-sm font-medium">
             Result
           </p>
           <pre className="bg-muted/45 max-h-96 overflow-auto rounded-lg px-3 py-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">

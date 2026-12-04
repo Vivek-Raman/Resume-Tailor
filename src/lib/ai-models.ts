@@ -1,20 +1,26 @@
-/** Default API base; matches `@openrouter/ai-sdk-provider` when `baseURL` is omitted. */
-export const OPENROUTER_API_BASE = "https://openrouter.ai/api/v1";
+import { isOpenRouter, normalizeBaseURL, type AiSettings } from "./ai/settings";
 
-export type OpenRouterModelEntry = {
+export type AiModelEntry = {
   id: string;
   name: string;
   /** True when prompt and completion pricing are both zero on OpenRouter. */
   isFree: boolean;
 };
 
-/**
- * Public model catalog (no auth). IDs are valid for
- * `createOpenRouter({ apiKey })` from `@openrouter/ai-sdk-provider`.
- */
-export async function fetchOpenRouterModels(): Promise<OpenRouterModelEntry[]> {
-  const url = `${OPENROUTER_API_BASE}/models?output_modalities=text&supported_parameters=tools`;
-  const res = await fetch(url);
+export async function fetchModels(
+  settings: Pick<AiSettings, "baseURL" | "apiKey">,
+  signal?: AbortSignal,
+): Promise<AiModelEntry[]> {
+  const baseURL = normalizeBaseURL(settings.baseURL);
+  const filters = isOpenRouter(baseURL)
+    ? "?output_modalities=text&supported_parameters=tools"
+    : "";
+  const res = await fetch(`${baseURL}/models${filters}`, {
+    headers: settings.apiKey.trim()
+      ? { Authorization: `Bearer ${settings.apiKey.trim()}` }
+      : {},
+    signal,
+  });
 
   if (!res.ok) {
     const body = await res.text();
@@ -30,10 +36,12 @@ export async function fetchOpenRouterModels(): Promise<OpenRouterModelEntry[]> {
       pricing?: { prompt?: string; completion?: string };
     }>;
   };
-  const rows = json.data ?? [];
-  return rows.map((row) => ({
+  if (!Array.isArray(json.data)) {
+    throw new Error("The endpoint did not return a model list. Enter a model ID manually.");
+  }
+  return json.data.filter((row) => row && typeof row.id === "string").map((row) => ({
     id: row.id,
-    name: row.name?.trim() || row.id,
+    name: typeof row.name === "string" ? row.name.trim() || row.id : row.id,
     isFree: isFreeModelPricing(row.pricing),
   }));
 }
@@ -47,17 +55,23 @@ function isFreeModelPricing(
   return prompt === 0 && completion === 0;
 }
 
-/** Validates an API key (authenticated). */
-export async function verifyOpenRouterApiKey(apiKey: string): Promise<void> {
-  const trimmed = apiKey.trim();
+/** Optional access check; custom endpoints may omit model discovery. */
+export async function testConnection(settings: AiSettings, signal?: AbortSignal): Promise<void> {
+  const baseURL = normalizeBaseURL(settings.baseURL);
+  if (!isOpenRouter(baseURL)) {
+    await fetchModels(settings, signal);
+    return;
+  }
+  const trimmed = settings.apiKey.trim();
   if (!trimmed) {
     throw new Error("API key is required.");
   }
 
-  const res = await fetch(`${OPENROUTER_API_BASE}/key`, {
+  const res = await fetch(`${baseURL}/key`, {
     headers: {
       Authorization: `Bearer ${trimmed}`,
     },
+    signal,
   });
 
   if (!res.ok) {
@@ -71,9 +85,9 @@ export async function verifyOpenRouterApiKey(apiKey: string): Promise<void> {
 }
 
 export function groupModelsByProvider(
-  models: OpenRouterModelEntry[],
-): { provider: string; models: OpenRouterModelEntry[] }[] {
-  const map = new Map<string, OpenRouterModelEntry[]>();
+  models: AiModelEntry[],
+): { provider: string; models: AiModelEntry[] }[] {
+  const map = new Map<string, AiModelEntry[]>();
   for (const m of models) {
     const provider = m.id.includes("/")
       ? m.id.slice(0, m.id.indexOf("/"))

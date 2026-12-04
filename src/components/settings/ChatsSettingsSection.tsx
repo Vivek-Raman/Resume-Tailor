@@ -1,6 +1,7 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { notifyErrorFromUnknown } from "@/lib/notify-error";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,6 +15,7 @@ import { MessageRepository } from "@/lib/db/message";
 import { ResumeRepository } from "@/lib/db/resume";
 
 export function ChatsSettingsSection() {
+  const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [cleared, setCleared] = useState(false);
 
@@ -24,9 +26,11 @@ export function ChatsSettingsSection() {
       await MessageRepository.deleteAll();
     },
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["messages"] });
       setCleared(true);
       setDialogOpen(false);
     },
+    onError: (error) => notifyErrorFromUnknown(error),
   });
 
   const handleConfirm = () => {
@@ -36,7 +40,7 @@ export function ChatsSettingsSection() {
   return (
     <div className="space-y-4">
       {cleared ? (
-        <p className="text-muted-foreground text-sm">
+        <p role="status" className="text-muted-foreground text-sm">
           All stored chat messages were cleared.
         </p>
       ) : null}
@@ -48,14 +52,14 @@ export function ChatsSettingsSection() {
         type="button"
         variant="destructive"
         className="w-full sm:w-auto"
-        onClick={() => setDialogOpen(true)}
+        onClick={() => { clearChats.reset(); setDialogOpen(true); }}
         disabled={clearChats.isPending}
       >
         Clear all chats
       </Button>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent showCloseButton>
+      <Dialog open={dialogOpen} onOpenChange={(open) => { if (!clearChats.isPending) setDialogOpen(open); }}>
+        <DialogContent showCloseButton={!clearChats.isPending}>
           <DialogHeader>
             <DialogTitle>Clear all chats?</DialogTitle>
             <DialogDescription>
@@ -63,6 +67,7 @@ export function ChatsSettingsSection() {
               device. You cannot undo this action.
             </DialogDescription>
           </DialogHeader>
+          {clearChats.isError && <p role="alert" className="text-destructive text-sm">Could not clear chats. Try again.</p>}
           <DialogFooter>
             <Button
               type="button"

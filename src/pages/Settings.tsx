@@ -1,21 +1,24 @@
 import { EditorialPageHeader } from "@/components/EditorialPageHeader";
 import { Button } from "@/components/ui/button";
-import { useNavigate } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { AboutSettingsSection } from "@/components/settings/AboutSettingsSection";
 import { ChatsSettingsSection } from "@/components/settings/ChatsSettingsSection";
 import { DebugSettingsSection } from "@/components/settings/DebugSettingsSection";
-import { OpenRouterApiKeySection } from "@/components/settings/OpenRouterApiKeySection";
-import { OpenRouterModelPicker } from "@/components/settings/OpenRouterModelPicker";
+import { AiEndpointSection } from "@/components/settings/AiEndpointSection";
+import { AiModelPicker } from "@/components/settings/AiModelPicker";
 import {
-  OpenRouterSettingsProvider,
-  useOpenRouterSettings,
-} from "@/components/settings/OpenRouterSettingsContext";
-import { ResetOpenRouterDialog } from "@/components/settings/ResetOpenRouterDialog";
+  AiSettingsProvider,
+  useAiSettings,
+} from "@/components/settings/AiSettingsContext";
+import { ResetAiDialog } from "@/components/settings/ResetAiDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 function SettingsInner() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = ["ai", "chats", "debug", "about"].includes(params.get("tab") ?? "") ? params.get("tab")! : "ai";
   const {
+    apiKeySaved,
     loading,
     loadError,
     saveError,
@@ -24,33 +27,31 @@ function SettingsInner() {
     verifyLoading,
     handleSave,
     setResetDialogOpen,
-    canSubmitOpenRouterSettings,
-  } = useOpenRouterSettings();
-
-  const showBack =
-    typeof window !== "undefined" && window.history.length > 1;
+    canSubmitAiSettings,
+  } = useAiSettings();
 
   const tabTriggerClass =
-    "flex-1 basis-0 px-2 py-3.5 text-sm font-medium tracking-wide sm:px-5";
+    "h-auto flex-1 basis-0 rounded-none px-2 py-3.5 text-sm font-medium tracking-wide group-data-[orientation=horizontal]/tabs:after:-bottom-px sm:px-5";
 
   return (
     <main className="settings-page text-foreground min-h-svh antialiased">
-      <ResetOpenRouterDialog />
+      <ResetAiDialog />
 
-      <div className="mx-auto w-full max-w-xl px-5 py-10 md:px-10 md:py-16">
+      <div className="mx-auto w-full max-w-2xl px-5 py-8 md:px-10 md:py-12">
         <EditorialPageHeader
           title="Settings"
-          showBack={showBack}
-          onBack={() => navigate(-1)}
+          description={apiKeySaved ? "Manage your AI connection and local conversations." : "Choose your AI endpoint and model, then save to start tailoring."}
+          showBack
+          onBack={() => navigate("/dashboard")}
         />
 
-        <Tabs defaultValue="ai" className="gap-0">
+        <Tabs value={tab} onValueChange={value => setParams({ tab: value }, { replace: true })} className="gap-0">
           <TabsList
             variant="line"
-            className="mb-10 flex h-auto w-full max-w-full flex-nowrap justify-between gap-0 rounded-none border-0 border-b border-border/60 bg-transparent p-0"
+            className="mb-10 flex w-full max-w-full flex-nowrap justify-between gap-0 rounded-none border-0 border-b border-border/60 bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto"
           >
             <TabsTrigger value="ai" className={tabTriggerClass}>
-              AI
+              AI connection
             </TabsTrigger>
             <TabsTrigger value="chats" className={tabTriggerClass}>
               Chats
@@ -67,20 +68,20 @@ function SettingsInner() {
             <form onSubmit={handleSave} className="space-y-8">
               <div className="space-y-4">
                 {loadError ? (
-                  <p className="text-destructive text-sm">{loadError}</p>
+                  <p role="alert" className="text-destructive text-sm">{loadError}</p>
                 ) : null}
                 {loading ? (
                   <p className="text-muted-foreground text-sm">Loading…</p>
                 ) : null}
 
-                <OpenRouterApiKeySection />
-                <OpenRouterModelPicker />
+                <AiEndpointSection />
+                <AiModelPicker />
 
                 {saveError ? (
-                  <p className="text-destructive text-sm">{saveError}</p>
+                  <p role="alert" className="text-destructive text-sm">{saveError}</p>
                 ) : null}
                 {saveMessage ? (
-                  <p className="text-muted-foreground text-sm">{saveMessage}</p>
+                  <p role="status" className="text-muted-foreground text-sm">{saveMessage}</p>
                 ) : null}
               </div>
 
@@ -92,10 +93,10 @@ function SettingsInner() {
                     loading ||
                     saving ||
                     verifyLoading ||
-                    !canSubmitOpenRouterSettings
+                    !canSubmitAiSettings
                   }
                 >
-                  {saving ? "Saving…" : "Save"}
+                  {saving ? "Saving…" : apiKeySaved ? "Save changes" : "Save and start tailoring"}
                 </Button>
                 <Button
                   type="button"
@@ -104,7 +105,7 @@ function SettingsInner() {
                   disabled={loading || saving}
                   onClick={() => setResetDialogOpen(true)}
                 >
-                  Reset
+                  Reset AI connection
                 </Button>
               </div>
             </form>
@@ -129,8 +130,8 @@ function SettingsInner() {
 
 export function Settings() {
   return (
-    <OpenRouterSettingsProvider>
+    <AiSettingsProvider>
       <SettingsInner />
-    </OpenRouterSettingsProvider>
+    </AiSettingsProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { appLifecycle } from "@/lib/app-lifecycle";
 import { useChat } from "@ai-sdk/react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -14,10 +15,8 @@ import {
 } from "@/lib/os/fs";
 import { queryKeys } from "@/lib/query-keys";
 import { notifyErrorFromUnknown } from "@/lib/notify-error";
-import {
-  getOpenRouterApiKey,
-  getOpenRouterSelectedModel,
-} from "@/lib/config/store";
+import { getAiSettings } from "@/lib/config/store";
+import { DEFAULT_AI_BASE_URL } from "@/lib/ai/settings";
 import { createAgent, type CreateAgentOptions } from "../lib/ai/agent";
 
 const PROMPT_PATH = "content/prompt.md";
@@ -27,7 +26,7 @@ export type TailorUIMessage = InferAgentUIMessage<TailorAgent>;
 
 export type UseAgentChatOptions = Omit<
   CreateAgentOptions,
-  "apiKey" | "modelId" | "resumeIdRef" | "instructions"
+  "apiKey" | "baseURL" | "modelId" | "resumeIdRef" | "instructions"
 > &
   Omit<ChatInit<TailorUIMessage>, "transport"> & {
     experimental_throttle?: number;
@@ -42,14 +41,8 @@ export type UseAgentChatOptions = Omit<
 
 export function useAgentChat(chatOptions?: UseAgentChatOptions) {
   const { data: creds } = useQuery({
-    queryKey: queryKeys.openrouter.chatCredentials(),
-    queryFn: async () => {
-      const [apiKey, modelId] = await Promise.all([
-        getOpenRouterApiKey(),
-        getOpenRouterSelectedModel(),
-      ]);
-      return { apiKey, modelId };
-    },
+    queryKey: queryKeys.ai.chatCredentials(),
+    queryFn: getAiSettings,
   });
 
   const { data: instructionsFromFile } = useQuery({
@@ -62,6 +55,7 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
   });
 
   const apiKey = creds?.apiKey?.trim();
+  const baseURL = creds?.baseURL ?? DEFAULT_AI_BASE_URL;
   const modelId = creds?.modelId?.trim();
   const instructions =
     instructionsFromFile?.trim() || DEFAULT_AGENT_INSTRUCTIONS;
@@ -94,12 +88,13 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
       new DirectChatTransport({
         agent: createAgent({
           apiKey: apiKey || "",
+          baseURL,
           modelId: modelId || "",
           resumeIdRef,
           instructions,
         }),
       }),
-    [apiKey, modelId, instructions],
+    [apiKey, baseURL, modelId, instructions],
   );
 
   const chatId = resumeId != null ? `tailor-${resumeId}` : "tailor-new";
@@ -117,5 +112,10 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     },
   });
 
-  return { ...chat, resumeIdRef };
+  return {
+    ...chat,
+    resumeIdRef,
+    sendMessage: (...args: Parameters<typeof chat.sendMessage>) => appLifecycle.work("AI request", () => chat.sendMessage(...args)),
+    regenerate: (...args: Parameters<typeof chat.regenerate>) => appLifecycle.work("AI request", () => chat.regenerate(...args)),
+  };
 }

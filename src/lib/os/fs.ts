@@ -1,16 +1,22 @@
+import { appLifecycle } from "@/lib/app-lifecycle";
 import {
   BaseDirectory,
-  copyFile,
+  copyFile as nativeCopyFile,
   exists,
-  mkdir,
+  mkdir as nativeMkdir,
   readDir,
   readTextFile,
-  writeTextFile,
+  writeTextFile as nativeWriteTextFile,
   type MkdirOptions,
 } from "@tauri-apps/plugin-fs";
 import { documentDir, join, resolveResource } from "@tauri-apps/api/path";
 
 import { DEFAULT_AGENT_INSTRUCTIONS } from "@/lib/ai/default-instructions";
+
+// Include native writes that are not editor drafts, such as template seeding.
+const copyFile: typeof nativeCopyFile = (...args) => appLifecycle.write(() => nativeCopyFile(...args));
+const mkdir: typeof nativeMkdir = (...args) => appLifecycle.write(() => nativeMkdir(...args));
+const writeTextFile: typeof nativeWriteTextFile = (...args) => appLifecycle.write(() => nativeWriteTextFile(...args));
 
 /** Keep in sync with `bundle.resources` in `src-tauri/tauri.conf.json`. */
 const BUNDLE_TEMPLATE_RESOURCE = "../template";
@@ -93,12 +99,14 @@ export async function copyResumeMainTexToTemplate(
   resumeId: number,
   templateFilename: string,
 ): Promise<void> {
-  const fromRel = `${APP_DOCS_DIR}/resumes/${resumeId}/main.tex`;
-  const toRel = `${APP_DOCS_DIR}/template/${templateFilename}`;
-  if (!(await exists(`${APP_DOCS_DIR}/resumes/${resumeId}/main.tex`))) {
-    throw new Error("This resume has no main.tex to save.");
-  }
-  await copyFile(fromRel, toRel);
+  return appLifecycle.work("Saving resume template", async () => {
+    const fromRel = `${APP_DOCS_DIR}/resumes/${resumeId}/main.tex`;
+    const toRel = `${APP_DOCS_DIR}/template/${templateFilename}`;
+    if (!(await exists(`${APP_DOCS_DIR}/resumes/${resumeId}/main.tex`))) {
+      throw new Error("This resume has no main.tex to save.");
+    }
+    await copyFile(fromRel, toRel);
+  });
 }
 
 async function seedTemplateFromBundle() {

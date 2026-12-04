@@ -1,68 +1,64 @@
+import { appLifecycle } from "@/lib/app-lifecycle";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import {
+  KEY_AI_SETTINGS,
   KEY_OPENROUTER_API_KEY,
   KEY_OPENROUTER_API_KEY_CONFIGURED,
   KEY_OPENROUTER_SELECTED_MODEL,
 } from "./store-constants";
+import {
+  DEFAULT_AI_BASE_URL,
+  isAiConfigured,
+  normalizeBaseURL,
+  type AiSettings,
+} from "@/lib/ai/settings";
 
-/** Persisted under the app data directory (see Tauri Store plugin). */
+// Keep the existing filename so saved OpenRouter configurations still load.
 const store = new LazyStore("openrouter-settings.json", {
   defaults: {},
   autoSave: true,
 });
 
-export async function getStoreValue(key: string): Promise<string | null> {
-  try {
-    const v = await store.get<string>(key);
-    if (v === undefined || v === null) return null;
-    return typeof v === "string" ? v : null;
-  } catch {
-    return null;
-  }
+export async function getAiSettings(): Promise<AiSettings> {
+  const saved = await store.get<AiSettings>(KEY_AI_SETTINGS);
+  if (saved) return saved;
+
+  const [apiKey, modelId] = await Promise.all([
+    store.get<string>(KEY_OPENROUTER_API_KEY),
+    store.get<string>(KEY_OPENROUTER_SELECTED_MODEL),
+  ]);
+  return {
+    baseURL: DEFAULT_AI_BASE_URL,
+    apiKey: apiKey ?? "",
+    modelId: modelId ?? "",
+  };
 }
 
-export async function setStoreValue(
-  key: string,
-  value: string,
-): Promise<void> {
-  await store.set(key, value);
+export async function saveAiSettings(settings: AiSettings): Promise<void> {
+  return appLifecycle.work("Saving AI settings", async () => {
+    await store.set(KEY_AI_SETTINGS, {
+      baseURL: normalizeBaseURL(settings.baseURL),
+      apiKey: settings.apiKey.trim(),
+      modelId: settings.modelId.trim(),
+  });
+  await store.save();
+  });
 }
 
-async function deleteStoreValue(key: string): Promise<void> {
-  try {
-    await store.delete(key);
-  } catch {
-  }
+export async function aiConfigured(): Promise<boolean> {
+  return isAiConfigured(await getAiSettings());
 }
 
-const CONFIGURED_FLAG = "1";
-
-export async function getOpenRouterApiKey(): Promise<string | null> {
-  return getStoreValue(KEY_OPENROUTER_API_KEY);
-}
-
-export async function setOpenRouterApiKey(apiKey: string): Promise<void> {
-  await setStoreValue(KEY_OPENROUTER_API_KEY, apiKey);
-  await setStoreValue(KEY_OPENROUTER_API_KEY_CONFIGURED, CONFIGURED_FLAG);
-}
-
-export async function openRouterApiKeyConfigured(): Promise<boolean> {
-  const raw = await getStoreValue(KEY_OPENROUTER_API_KEY_CONFIGURED);
-  return raw === CONFIGURED_FLAG;
-}
-
-export async function getOpenRouterSelectedModel(): Promise<string | null> {
-  return getStoreValue(KEY_OPENROUTER_SELECTED_MODEL);
-}
-
-export async function setOpenRouterSelectedModel(
-  model: string,
-): Promise<void> {
-  await setStoreValue(KEY_OPENROUTER_SELECTED_MODEL, model);
-}
-
-export async function resetOpenRouterSettings(): Promise<void> {
-  await deleteStoreValue(KEY_OPENROUTER_API_KEY);
-  await deleteStoreValue(KEY_OPENROUTER_API_KEY_CONFIGURED);
-  await deleteStoreValue(KEY_OPENROUTER_SELECTED_MODEL);
+export async function resetAiSettings(): Promise<void> {
+  return appLifecycle.work("Resetting AI settings", async () => {
+    for (const key of [
+      KEY_AI_SETTINGS,
+      KEY_OPENROUTER_API_KEY,
+      KEY_OPENROUTER_API_KEY_CONFIGURED,
+      KEY_OPENROUTER_SELECTED_MODEL,
+    ]) {
+      await store.delete(key);
+    }
+    await store.save();
+  });
 }

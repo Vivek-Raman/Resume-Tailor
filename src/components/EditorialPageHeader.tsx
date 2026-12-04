@@ -46,13 +46,6 @@ export function EditorialPageHeader({
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-1 sm:gap-1.5">
           <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
-            <span
-              className={cn(
-                "bg-primary/80 hidden w-[3px] shrink-0 rounded-full sm:block",
-                compact ? "mt-1 h-8" : "mt-1.5 h-10",
-              )}
-              aria-hidden
-            />
             <h1
               className={cn(
                 "editorial-title text-foreground",
@@ -67,7 +60,7 @@ export function EditorialPageHeader({
           {description ? (
             <p
               className={cn(
-                "text-muted-foreground max-w-prose pl-0 text-sm leading-relaxed sm:pl-[calc(0.75rem+3px)]",
+                "text-muted-foreground max-w-prose text-sm leading-relaxed",
                 compact && "text-xs",
               )}
             >

@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 import type { ChatStatus } from "ai";
-import { CornerDownLeftIcon, SquareIcon, XIcon } from "lucide-react";
+import { CornerDownLeftIcon, SquareIcon } from "lucide-react";
 import type {
   ComponentProps,
   FormEvent,
@@ -101,8 +101,6 @@ export const PromptInputSubmit = ({
     );
   } else if (status === "streaming") {
     Icon = <SquareIcon className="size-4" />;
-  } else if (status === "error") {
-    Icon = <XIcon className="size-4" />;
   }
 
   const handleClick = useCallback(
@@ -119,7 +117,7 @@ export const PromptInputSubmit = ({
 
   return (
     <InputGroupButton
-      aria-label={isGenerating ? "Stop" : "Submit"}
+      aria-label={isGenerating ? "Stop response" : "Send message"}
       className={cn("absolute right-1 bottom-1", className)}
       onClick={handleClick}
       size={size}

@@ -1,3 +1,4 @@
+import { appLifecycle } from "@/lib/app-lifecycle";
 import { save } from "@tauri-apps/plugin-dialog";
 import { readFile, writeFile } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -44,6 +45,7 @@ import {
 } from "@/lib/os/fs";
 import { notifyError } from "@/lib/notify-error";
 import {
+  FileText,
   Download,
   FolderOpen,
   MoreVertical,
@@ -60,6 +62,8 @@ export function ResumePdfPanel() {
   const [pdfViewKey, setPdfViewKey] = useState(0);
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageWidth, setPageWidth] = useState(640);
+  const buildVersion = useRef(0);
+  const previewResumeId = useRef<number | undefined>(undefined);
   const previewScrollRef = useRef<HTMLDivElement>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -71,25 +75,32 @@ export function ResumePdfPanel() {
   const [resumeHasMainTex, setResumeHasMainTex] = useState(false);
 
   const rebuildPdf = useCallback(async () => {
+    const version = ++buildVersion.current;
     const resumeId = selectedResume?.id;
+    if (previewResumeId.current !== resumeId) {
+      previewResumeId.current = resumeId;
+      setPdfData(null);
+      setNumPages(null);
+    }
     if (resumeId == null) {
       setPdfData(null);
       setNumPages(null);
       setPdfError(null);
+      setPdfBusy(false);
       return;
     }
 
     setPdfBusy(true);
     setPdfError(null);
-    setPdfData(null);
-    setNumPages(null);
     const reportPdfError = (message: string) => {
+      if (version !== buildVersion.current) return;
       setPdfError(message);
       notifyError(message);
     };
     try {
       await initDirectoriesInDocs();
       const result = await compileTex(`${APP_DOCS_DIR}/resumes/${resumeId}`);
+      if (version !== buildVersion.current) return;
       if (result.code !== 0) {
         reportPdfError(
           (result.stderr || result.stdout || "").trim() ||
@@ -99,7 +110,9 @@ export function ResumePdfPanel() {
         return;
       }
       const pdfRel = `resumes/${resumeId}/main.pdf`;
-      if (!(await fileExistsInDocs(pdfRel))) {
+      const pdfExists = await fileExistsInDocs(pdfRel);
+      if (version !== buildVersion.current) return;
+      if (!pdfExists) {
         reportPdfError(
           "Expected main.pdf after compile, but the file was not found.",
         );
@@ -107,18 +120,22 @@ export function ResumePdfPanel() {
         return;
       }
       const bytes = await readFile(`${APP_DOCS_DIR}/${pdfRel}`);
+      if (version !== buildVersion.current) return;
       setPdfData(new Uint8Array(bytes));
+      setNumPages(null);
       setPdfViewKey((k) => k + 1);
     } catch (e) {
+      if (version !== buildVersion.current) return;
       reportPdfError(e instanceof Error ? e.message : String(e));
       setPdfData(null);
     } finally {
-      setPdfBusy(false);
+      if (version === buildVersion.current) setPdfBusy(false);
     }
   }, [compileTex, selectedResume?.id]);
 
   useEffect(() => {
     void rebuildPdf();
+    return () => { buildVersion.current += 1; };
   }, [rebuildPdf, selectedResume?.id, pdfRebuildNonce]);
 
   useEffect(() => {
@@ -147,14 +164,11 @@ export function ResumePdfPanel() {
     const el = previewScrollRef.current;
     if (!el) return;
     const apply = () => {
-      const w = el.clientWidth;
+      const w = el.clientWidth - 16;
       if (w > 0) setPageWidth(Math.floor(w));
     };
     apply();
-    const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width;
-      if (w > 0) setPageWidth(Math.floor(w));
-    });
+    const ro = new ResizeObserver(apply);
     ro.observe(el);
     return () => ro.disconnect();
   }, [pdfData]);
@@ -224,16 +238,19 @@ export function ResumePdfPanel() {
     const resumeId = selectedResume?.id;
     if (resumeId == null) return;
     try {
-      const path = await save({
-        title: "Save tailored resume PDF",
-        defaultPath: `resume.pdf`,
-        filters: [{ name: "PDF", extensions: ["pdf"] }],
+      await appLifecycle.work("Exporting PDF", async () => {
+        const path = await save({
+          title: "Save tailored resume PDF",
+          defaultPath: `resume-${selectedResume?.company_name?.trim().replace(/[^a-zA-Z0-9_-]+/g, "-") || resumeId}.pdf`,
+          filters: [{ name: "PDF", extensions: ["pdf"] }],
+        });
+        if (path == null) return;
+        const bytes = await readFile(
+          `${APP_DOCS_DIR}/resumes/${resumeId}/main.pdf`,
+        );
+        await writeFile(path, new Uint8Array(bytes));
+        toast.success("PDF saved.");
       });
-      if (path == null) return;
-      const bytes = await readFile(
-        `${APP_DOCS_DIR}/resumes/${resumeId}/main.pdf`,
-      );
-      await writeFile(path, new Uint8Array(bytes));
     } catch (e) {
       notifyError(e instanceof Error ? e.message : String(e));
     }
@@ -247,9 +264,9 @@ export function ResumePdfPanel() {
 
   return (
     <div className="bg-muted/10 flex h-full min-h-0 min-w-0 flex-col">
-      <div className="border-border flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2">
-        <span className="text-muted-foreground truncate text-xs font-medium tracking-wide uppercase">
-          PDF preview
+      <div className="border-border flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+        <span role="status" className="text-muted-foreground truncate text-sm font-medium">
+          {pdfBusy ? "Building PDF…" : numPages ? `PDF preview, ${numPages} ${numPages === 1 ? "page" : "pages"}` : "PDF preview"}
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
           <Button
@@ -257,7 +274,7 @@ export function ResumePdfPanel() {
             variant="secondary"
             size="sm"
             className="h-8 gap-1.5"
-            disabled={pdfBusy || selectedResume == null || pdfData == null}
+            disabled={pdfBusy || selectedResume == null || pdfData == null || Boolean(pdfError)}
             onClick={() => void downloadPdf()}
           >
             <Download className="size-3.5" aria-hidden />
@@ -366,7 +383,7 @@ export function ResumePdfPanel() {
               disabled={saveTemplateBusy || !canSaveAsTemplate}
               onClick={() => void confirmSaveAsTemplate()}
             >
-              {saveTemplateBusy ? "Saving…" : "Confirm"}
+              {saveTemplateBusy ? "Saving…" : "Replace template"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -374,16 +391,21 @@ export function ResumePdfPanel() {
 
       <div className="relative min-h-0 flex-1">
         {selectedResume == null ? (
-          <div className="text-muted-foreground absolute inset-0 flex items-center justify-center px-4 text-center text-sm">
-            To get started, enter the job description in the chat.
+          <div className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-sm">
+            <FileText className="size-10 opacity-50" aria-hidden />
+            <h2 className="text-foreground font-medium">Your tailored resume appears here</h2>
+            <p className="max-w-xs leading-relaxed">Start with a job description in Chat. Review the PDF here as the assistant makes changes.</p>
           </div>
         ) : pdfBusy && pdfData === null ? (
           <div className="text-muted-foreground absolute inset-0 flex items-center justify-center text-sm">
             Building PDF…
           </div>
         ) : pdfError ? (
-          <div className="text-destructive absolute inset-0 overflow-auto p-4 font-mono text-xs whitespace-pre-wrap">
-            {pdfError}
+          <div role="alert" className="absolute inset-0 space-y-4 overflow-auto p-5">
+            <h2 className="text-sm font-medium">Could not build the PDF</h2>
+            <p className="text-muted-foreground text-sm">Check the LaTeX source or ask the assistant to fix the build error, then rebuild.</p>
+            <details className="rounded-md border p-3 text-sm"><summary className="cursor-pointer">Build error details</summary><pre className="text-destructive mt-3 whitespace-pre-wrap break-words font-mono text-xs">{pdfError}</pre></details>
+            <Button variant="outline" size="sm" onClick={() => void rebuildPdf()}>Try rebuilding</Button>
           </div>
         ) : pdfData ? (
           <div

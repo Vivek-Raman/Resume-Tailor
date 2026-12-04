@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { openRouterApiKeyConfigured } from "@/lib/config/store";
+import { aiConfigured } from "@/lib/config/store";
 import { queryKeys } from "@/lib/query-keys";
 
 export type UserContextValue = {
@@ -19,8 +19,8 @@ const UserContext = createContext<UserContextValue | undefined>(undefined);
 
 export function UserProvider({ children }: { children: ReactNode }) {
   const { data, refetch, isPending } = useQuery({
-    queryKey: queryKeys.openrouter.apiKeyConfigured(),
-    queryFn: openRouterApiKeyConfigured,
+    queryKey: queryKeys.ai.configured(),
+    queryFn: aiConfigured,
   });
 
   const refreshApiKeyConfigured = useCallback(async () => {

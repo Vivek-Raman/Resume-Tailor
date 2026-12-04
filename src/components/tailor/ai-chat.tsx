@@ -1,3 +1,4 @@
+import { appLifecycle } from "@/lib/app-lifecycle";
 import {
   Conversation,
   ConversationContent,
@@ -27,17 +28,15 @@ import { useAgentChat, type TailorUIMessage } from "@/hooks/useAgentChat";
 import { extractCompanyName } from "@/lib/ai/ai-prompt";
 import { useCreateResume } from "@/hooks/useCreateResume";
 import { MessageRepository } from "@/lib/db/message";
-import {
-  getOpenRouterApiKey,
-  getOpenRouterSelectedModel,
-} from "@/lib/config/store";
+import { getAiSettings } from "@/lib/config/store";
+import { isAiConfigured } from "@/lib/ai/settings";
 import { notifyErrorFromUnknown } from "@/lib/notify-error";
 import { queryKeys } from "@/lib/query-keys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isReasoningUIPart, isToolUIPart } from "ai";
 import { MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 export function TailorChatPanel() {
@@ -45,22 +44,14 @@ export function TailorChatPanel() {
   const resumeId = selectedResume?.id;
   const shouldLoadMessages = resumeId != null;
 
-  const { data: creds, isPending: credsPending } = useQuery({
-    queryKey: queryKeys.openrouter.chatCredentials(),
-    queryFn: async () => {
-      const [apiKey, modelId] = await Promise.all([
-        getOpenRouterApiKey(),
-        getOpenRouterSelectedModel(),
-      ]);
-      return { apiKey, modelId };
-    },
+  const { data: creds, isPending: credsPending, isError: credsError, refetch: retryCredentials } = useQuery({
+    queryKey: queryKeys.ai.chatCredentials(),
+    queryFn: getAiSettings,
   });
 
-  const apiKeyConfigured = Boolean(
-    creds?.apiKey?.trim() && creds?.modelId?.trim(),
-  );
+  const apiKeyConfigured = Boolean(creds && isAiConfigured(creds));
 
-  const { data: dbMessages, isSuccess } = useQuery({
+  const { data: dbMessages, isSuccess, isError: messagesError, refetch: retryMessages } = useQuery({
     queryKey: queryKeys.messages.byResume(resumeId ?? 0),
     queryFn: () => MessageRepository.getByResumeId(resumeId!),
     enabled: shouldLoadMessages && !credsPending && apiKeyConfigured,
@@ -74,12 +65,18 @@ export function TailorChatPanel() {
     );
   }
 
+  if (credsError || messagesError) {
+    return <div role="alert" className="m-auto space-y-3 p-6 text-center text-sm">
+      <p>{credsError ? "Could not load your AI connection." : "Could not load this conversation."}</p>
+      <Button variant="outline" onClick={() => void (credsError ? retryCredentials() : retryMessages())}>Try again</Button>
+    </div>;
+  }
+
   if (!apiKeyConfigured) {
     return (
       <div className="flex h-full min-h-0 flex-col justify-center gap-3 px-5 py-4 md:px-6">
         <p className="text-muted-foreground text-sm">
-          Configure your OpenRouter API key and model in Settings before
-          tailoring.
+          Configure your AI endpoint and model in Settings before tailoring.
         </p>
         <Button variant="secondary" className="w-fit" asChild>
           <Link to="/settings">Open settings</Link>
@@ -217,11 +214,12 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
     setSelectedResume,
     requestPdfRebuild,
   } = useDashboard();
-  const { messages, sendMessage, status, stop, clearError, resumeIdRef } =
+  const { messages, sendMessage, status, stop, error, regenerate, clearError, resumeIdRef } =
     useAgentChat({
       resumeId: resumeId ?? null,
       initialMessages,
       tailorFreshSessionKey,
+      onFinish: ({ messages }) => persistMessages(messages),
     });
 
   const createResume = useCreateResume();
@@ -236,83 +234,75 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
     job_summary: string;
     company_name: string;
   } | null>(null);
-  const prevStatusRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const prev = prevStatusRef.current;
-    prevStatusRef.current = status;
-    if (prev !== "streaming" || (status !== "ready" && status !== "error")) {
-      return;
-    }
-
+  function persistMessages(finishedMessages: TailorUIMessage[]) {
     const id = selectedResume?.id ?? pendingResumeIdRef.current;
     if (id == null) return;
-
     const pendingMeta = pendingResumeMetaRef.current;
     const pendingId = pendingResumeIdRef.current;
-
-    void (async () => {
-      await MessageRepository.saveForResume(id, messages);
-      queryClient.setQueryData(queryKeys.messages.byResume(id), messages);
+    const key = `messages:${id}`;
+    appLifecycle.stage(key, JSON.stringify(finishedMessages), async value => {
+      await MessageRepository.saveForResume(id, JSON.parse(value));
+    });
+    void appLifecycle.flush(key).then(() => {
+      queryClient.setQueryData(queryKeys.messages.byResume(id), finishedMessages);
       if (pendingMeta != null && pendingId != null) {
-        setSelectedResume({
-          id: pendingId,
-          ...pendingMeta,
-        });
+        setSelectedResume({ id: pendingId, ...pendingMeta });
         pendingResumeIdRef.current = null;
         pendingResumeMetaRef.current = null;
         void queryClient.invalidateQueries({ queryKey: ["resumes"] });
       }
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.messages.byResume(id),
-      });
       requestPdfRebuild();
-    })();
-  }, [
-    status,
-    messages,
-    selectedResume?.id,
-    queryClient,
-    setSelectedResume,
-    requestPdfRebuild,
-  ]);
+    }).catch(error => notifyErrorFromUnknown(error, { duration: Infinity }));
+  }
 
   const handleSubmit = useCallback(
     async (message: PromptInputMessage) => {
-      if (!message.text.trim()) return;
-      clearError();
-      const text = message.text;
-      setInput("");
-      if (messages.length === 0 && resumeId == null) {
-        setPendingFirstMessage(true);
-        try {
-          const companyName = await extractCompanyName(text);
-          const created_at = new Date().toISOString();
-          const newId = await createResume({
-            created_at,
-            job_summary: text,
-            company_name: companyName,
-          });
-          resumeIdRef.current = newId;
-          pendingResumeIdRef.current = newId;
-          pendingResumeMetaRef.current = {
-            created_at,
-            job_summary: text,
-            company_name: companyName,
-          };
-          void queryClient.invalidateQueries({ queryKey: ["resumes"] });
-        } catch (err) {
-          setInput(text);
-          notifyErrorFromUnknown(err, { duration: Infinity });
-          return;
-        } finally {
-          setPendingFirstMessage(false);
+      if (!message.text.trim() || pendingFirstMessage || status === "streaming" || status === "submitted") return;
+      let finish: () => void;
+      try { finish = appLifecycle.begin("Preparing AI request"); }
+      catch (error) { notifyErrorFromUnknown(error); return; }
+      try {
+        clearError();
+        const text = message.text;
+        setInput("");
+        if (messages.length === 0 && resumeId == null && pendingResumeIdRef.current == null) {
+          setPendingFirstMessage(true);
+          try {
+            const companyName = await extractCompanyName(text);
+            const created_at = new Date().toISOString();
+            const newId = await createResume({
+              created_at,
+              job_summary: text,
+              company_name: companyName,
+            });
+            resumeIdRef.current = newId;
+            pendingResumeIdRef.current = newId;
+            pendingResumeMetaRef.current = {
+              created_at,
+              job_summary: text,
+              company_name: companyName,
+            };
+            void queryClient.invalidateQueries({ queryKey: ["resumes"] });
+          } catch (err) {
+            setInput(text);
+            notifyErrorFromUnknown(err, { duration: Infinity });
+            return;
+          } finally {
+            setPendingFirstMessage(false);
+          }
         }
-      }
-      return sendMessage({ text });
+        try {
+          await sendMessage({ text });
+        } catch (error) {
+          setInput(text);
+          notifyErrorFromUnknown(error);
+        }
+      } finally { finish(); }
     },
     [
       sendMessage,
+      pendingFirstMessage,
+      status,
       clearError,
       createResume,
       messages.length,
@@ -334,15 +324,14 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
           {messages.length === 0 ? (
             <ConversationEmptyState>
               <div className="text-muted-foreground">
-                <MessageSquare className="mx-auto size-12" aria-hidden />
+                <MessageSquare className="mx-auto size-8" aria-hidden />
               </div>
               <div className="space-y-1">
-                <h3 className="editorial-title text-base font-semibold text-foreground">
-                  Start tailoring
-                </h3>
+                <h2 className="text-lg font-semibold text-foreground">
+                  Start with the job description
+                </h2>
                 <p className="text-muted-foreground text-sm">
-                  Ask for bullet rewrites, keyword alignment, or a full pass on
-                  your resume.
+                  Paste the role and requirements below. The assistant uses your persona to tailor the resume, then you can ask for changes.
                 </p>
               </div>
             </ConversationEmptyState>
@@ -364,19 +353,27 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
         <ConversationScrollButton />
       </Conversation>
 
+      {error && <div role="alert" className="bg-destructive/5 space-y-2 rounded-md border border-destructive/25 p-3 text-sm">
+        <p>The assistant could not finish its response. Check your connection and AI settings, then try again.</p>
+        <Button size="sm" variant="outline" onClick={() => { clearError(); void regenerate().catch(notifyErrorFromUnknown); }}>Retry response</Button>
+      </div>}
+      {effectiveStatus === "submitted" && <p role="status" className="text-muted-foreground text-xs">{pendingFirstMessage ? "Creating your resume…" : "Waiting for the assistant…"}</p>}
       <div>
         <PromptInput
-          className="border-0 shadow-none"
+          className="bg-background shadow-none"
           onSubmit={(msg) => void handleSubmit(msg)}
         >
           <PromptInputTextarea
-            autoFocus
-            placeholder="Paste the job description or request edits. Use Cmd+Enter to submit."
+            aria-label="Message to the tailoring assistant"
+            aria-describedby="chat-submit-help"
+            placeholder={messages.length === 0 ? "Paste a job description…" : "Ask for changes to your resume…"}
             value={input}
-            rows={10}
+            rows={5}
+            className="max-h-[35dvh] min-h-28 resize-none"
             onChange={(e) => setInput(e.currentTarget.value)}
             onKeyDown={(e) => {
               if (
+                e.nativeEvent.isComposing ||
                 e.key !== "Enter" ||
                 !(e.metaKey || e.ctrlKey) ||
                 !input.trim() ||
@@ -390,7 +387,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
           />
           <PromptInputSubmit
             disabled={
-              submitDisabled &&
+              pendingFirstMessage || submitDisabled &&
               effectiveStatus !== "submitted" &&
               effectiveStatus !== "streaming"
             }
@@ -398,6 +395,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
             status={effectiveStatus}
           />
         </PromptInput>
+        <p id="chat-submit-help" className="text-muted-foreground mt-2 text-xs">Ctrl+Enter or ⌘+Enter to send. Enter adds a new line.</p>
       </div>
     </div>
   );

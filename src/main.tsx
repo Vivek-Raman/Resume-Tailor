@@ -7,15 +7,18 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { UserProvider } from "@/context/UserContext";
 import { AppQueryProvider } from "@/context/query-client";
 import App from "./App";
+import { UpdateProvider } from "@/context/UpdateContext";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <AppQueryProvider>
       <TooltipProvider>
         <UserProvider>
+          <UpdateProvider>
           <BrowserRouter>
             <App />
           </BrowserRouter>
+          </UpdateProvider>
           <Toaster richColors closeButton position="top-center" />
         </UserProvider>
       </TooltipProvider>

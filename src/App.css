@@ -49,35 +49,35 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
+  --background: #ffffff;
+  --foreground: #202d43;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.141 0.005 285.823);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
+  --primary: #2854a0;
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
+  --muted: #f3f6fa;
+  --muted-foreground: #5b687c;
+  --accent: #e8eef8;
   --accent-foreground: oklch(0.21 0.006 285.885);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
+  --border: #d8e0eb;
+  --input: #c4cddd;
+  --ring: #2854a0;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
+  --sidebar: #f3f6fa;
+  --sidebar-foreground: #202d43;
   --sidebar-primary: oklch(0.21 0.006 285.885);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
+  --sidebar-accent: #e2eaf6;
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
   --sidebar-ring: oklch(0.705 0.015 286.067);
@@ -129,6 +129,12 @@
 
   body {
     @apply bg-background text-foreground;
+    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
   }
 
   button,
@@ -263,22 +269,12 @@
   .editorial-surface,
   .settings-page {
     font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-    background: linear-gradient(
-      165deg,
-      oklch(0.995 0.004 95) 0%,
-      oklch(0.99 0.003 285.823) 42%,
-      var(--background) 100%
-    );
+    background: var(--background);
   }
 
   .dark .editorial-surface,
   .dark .settings-page {
-    background: radial-gradient(
-        ellipse 110% 70% at 50% -15%,
-        oklch(0.22 0.035 265) 0%,
-        transparent 58%
-      ),
-      oklch(0.141 0.005 285.823);
+    background: var(--background);
   }
 
   .editorial-title,
@@ -291,5 +287,41 @@
 
   .editorial-muted {
     @apply text-muted-foreground text-sm tracking-wide;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (pointer: coarse) {
+  [data-slot="button"], [data-slot="sidebar-menu-button"], [data-slot="tabs-trigger"] {
+    min-height: 44px;
+  }
+}
+
+/* Panel classes apply to the library's inner wrapper. Size the outer panels here. */
+.tailor-panels > [data-panel] > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.persona-mdx-root [role="combobox"] {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+@container tailor (width < 760px) {
+  .tailor-panels > [data-panel] { flex: 1 1 0 !important; }
+  .tailor-panels:not([data-workspace-tab="preview"]) > [data-panel]:first-child,
+  .tailor-panels[data-workspace-tab="preview"] > [data-panel]:last-child {
+    display: none !important;
   }
 }

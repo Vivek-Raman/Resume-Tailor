@@ -1,19 +1,31 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { isOpenRouter, normalizeBaseURL } from "./settings";
 
 type CreateProviderOptions = {
   apiKey: string | null;
+  baseURL: string;
 };
 
-export function createProvider({ apiKey }: CreateProviderOptions) {
+export function createProvider({ apiKey, baseURL }: CreateProviderOptions) {
   const trimmedKey = apiKey?.trim() ?? "";
-
-  if (!trimmedKey) {
-    throw new Error("Configure your OpenRouter API key and model in Settings.");
+  const normalizedURL = normalizeBaseURL(baseURL);
+  if (isOpenRouter(normalizedURL)) {
+    if (!trimmedKey) {
+      throw new Error("Configure your OpenRouter API key in Settings.");
+    }
+    return createOpenRouter({
+      baseURL: normalizedURL,
+      apiKey: trimmedKey,
+      headers: createProviderHeaders(),
+    });
   }
-  return createOpenRouter({
-    apiKey: trimmedKey,
-    headers: createProviderHeaders(),
+  const provider = createOpenAICompatible({
+    name: "openai-compatible",
+    baseURL: normalizedURL,
+    apiKey: trimmedKey || undefined,
   });
+  return { chat: provider.chatModel };
 }
 
 export function createProviderHeaders() {

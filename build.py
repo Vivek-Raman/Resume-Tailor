@@ -10,6 +10,7 @@ This script:
 print("Starting build script...")
 
 import platform
+import argparse
 import shutil
 import subprocess
 import sys
@@ -146,9 +147,15 @@ def run_tauri_build():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prepare-only", action="store_true", help="Prepare Tectonic without building the app")
+    parser.add_argument("--expected-target", help="Fail if this runner has an unexpected architecture")
+    args = parser.parse_args()
     print("=== resume-tailor setup script ===")
 
     target_triple = get_target_triple()
+    if args.expected_target and args.expected_target != target_triple:
+        raise RuntimeError(f"Expected {args.expected_target}, detected {target_triple}")
     print(f"+ Target triple: {target_triple}")
 
     # Download tectonic if binary is missing
@@ -158,6 +165,9 @@ def main():
         download_tectonic(target_triple)
 
     print("\n=== Setup complete ===")
+
+    if args.prepare_only:
+        return
 
     print("\n=== Running Tauri build ===")
     run_tauri_build()
