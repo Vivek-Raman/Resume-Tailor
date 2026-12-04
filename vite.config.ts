@@ -4,12 +4,17 @@ import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
 const host = process.env.TAURI_DEV_HOST;
+const projectRoot = import.meta.dirname;
 
 export default defineConfig(async () => ({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(projectRoot, "./src"),
+      "monaco-editor/esm/vs": path.resolve(
+        projectRoot,
+        "./node_modules/monaco-editor/esm/vs"
+      ),
     },
   },
 

@@ -6,15 +6,22 @@ import * as ResizablePrimitive from "react-resizable-panels";
 
 import { cn } from "@/lib/utils";
 
+type ResizablePanelGroupProps = Omit<
+  ComponentProps<typeof ResizablePrimitive.Group>,
+  "orientation"
+> & {
+  direction?: "horizontal" | "vertical";
+};
+
 const ResizablePanelGroup = ({
+  direction = "horizontal",
   className,
   ...props
-}: ComponentProps<typeof ResizablePrimitive.PanelGroup>) => (
-  <ResizablePrimitive.PanelGroup
-    className={cn(
-      "flex h-full min-h-0 min-w-0 w-full data-[panel-group-direction=vertical]:flex-col",
-      className,
-    )}
+}: ResizablePanelGroupProps) => (
+  <ResizablePrimitive.Group
+    orientation={direction}
+    data-direction={direction}
+    className={cn("group/resize", className)}
     {...props}
   />
 );
@@ -25,12 +32,12 @@ const ResizableHandle = ({
   withHandle,
   className,
   ...props
-}: ComponentProps<typeof ResizablePrimitive.PanelResizeHandle> & {
+}: ComponentProps<typeof ResizablePrimitive.Separator> & {
   withHandle?: boolean;
 }) => (
-  <ResizablePrimitive.PanelResizeHandle
+  <ResizablePrimitive.Separator
     className={cn(
-      "relative flex w-px items-center justify-center bg-border after:absolute after:inset-y-0 after:left-1/2 after:w-1 after:-translate-x-1/2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 data-[panel-group-direction=vertical]:h-px data-[panel-group-direction=vertical]:w-full data-[panel-group-direction=vertical]:after:left-0 data-[panel-group-direction=vertical]:after:h-1 data-[panel-group-direction=vertical]:after:w-full data-[panel-group-direction=vertical]:after:-translate-y-1/2 data-[panel-group-direction=vertical]:after:translate-x-0 [&[data-panel-group-direction=vertical]>div]:rotate-90",
+      "relative flex w-px items-center justify-center bg-border after:absolute after:inset-y-0 after:left-1/2 after:w-1 after:-translate-x-1/2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 group-data-[direction=vertical]/resize:h-px group-data-[direction=vertical]/resize:w-full group-data-[direction=vertical]/resize:after:inset-x-0 group-data-[direction=vertical]/resize:after:inset-y-auto group-data-[direction=vertical]/resize:after:left-0 group-data-[direction=vertical]/resize:after:h-1 group-data-[direction=vertical]/resize:after:w-full group-data-[direction=vertical]/resize:after:translate-x-0 group-data-[direction=vertical]/resize:after:-translate-y-1/2",
       className,
     )}
     {...props}
@@ -40,7 +47,7 @@ const ResizableHandle = ({
         <GripVertical className="h-2.5 w-2.5" />
       </div>
     )}
-  </ResizablePrimitive.PanelResizeHandle>
+    </ResizablePrimitive.Separator>
 );
 
 export { ResizablePanelGroup, ResizablePanel, ResizableHandle };
