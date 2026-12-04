@@ -27,10 +27,8 @@ import { useAgentChat, type TailorUIMessage } from "@/hooks/useAgentChat";
 import { extractCompanyName } from "@/lib/ai/ai-prompt";
 import { useCreateResume } from "@/hooks/useCreateResume";
 import { MessageRepository } from "@/lib/db/message";
-import {
-  getOpenRouterApiKey,
-  getOpenRouterSelectedModel,
-} from "@/lib/config/store";
+import { getAiSettings } from "@/lib/config/store";
+import { isAiConfigured } from "@/lib/ai/settings";
 import { notifyErrorFromUnknown } from "@/lib/notify-error";
 import { queryKeys } from "@/lib/query-keys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,19 +44,11 @@ export function TailorChatPanel() {
   const shouldLoadMessages = resumeId != null;
 
   const { data: creds, isPending: credsPending } = useQuery({
-    queryKey: queryKeys.openrouter.chatCredentials(),
-    queryFn: async () => {
-      const [apiKey, modelId] = await Promise.all([
-        getOpenRouterApiKey(),
-        getOpenRouterSelectedModel(),
-      ]);
-      return { apiKey, modelId };
-    },
+    queryKey: queryKeys.ai.chatCredentials(),
+    queryFn: getAiSettings,
   });
 
-  const apiKeyConfigured = Boolean(
-    creds?.apiKey?.trim() && creds?.modelId?.trim(),
-  );
+  const apiKeyConfigured = Boolean(creds && isAiConfigured(creds));
 
   const { data: dbMessages, isSuccess } = useQuery({
     queryKey: queryKeys.messages.byResume(resumeId ?? 0),
@@ -78,8 +68,7 @@ export function TailorChatPanel() {
     return (
       <div className="flex h-full min-h-0 flex-col justify-center gap-3 px-5 py-4 md:px-6">
         <p className="text-muted-foreground text-sm">
-          Configure your OpenRouter API key and model in Settings before
-          tailoring.
+          Configure your AI endpoint and model in Settings before tailoring.
         </p>
         <Button variant="secondary" className="w-fit" asChild>
           <Link to="/settings">Open settings</Link>

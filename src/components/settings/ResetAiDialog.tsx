@@ -8,22 +8,22 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-import { useOpenRouterSettings } from "@/components/settings/OpenRouterSettingsContext";
+import { useAiSettings } from "@/components/settings/AiSettingsContext";
 
-export function ResetOpenRouterDialog() {
+export function ResetAiDialog() {
   const {
     resetDialogOpen,
     setResetDialogOpen,
     saving,
     handleResetConfirm,
-  } = useOpenRouterSettings();
+  } = useAiSettings();
   return (
-    <Dialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
-      <DialogContent showCloseButton>
+    <Dialog open={resetDialogOpen} onOpenChange={(open) => { if (!saving) setResetDialogOpen(open); }}>
+      <DialogContent showCloseButton={!saving}>
         <DialogHeader>
-          <DialogTitle>Reset OpenRouter settings?</DialogTitle>
+          <DialogTitle>Reset AI settings?</DialogTitle>
           <DialogDescription>
-            This removes the saved API key and model from the keychain on this
+            This removes the saved endpoint, API key, and model from this
             device. You can configure them again afterward.
           </DialogDescription>
         </DialogHeader>
@@ -42,7 +42,7 @@ export function ResetOpenRouterDialog() {
             disabled={saving}
             onClick={() => void handleResetConfirm()}
           >
-            {saving ? "Resetting…" : "Reset"}
+            {saving ? "Resetting…" : "Reset AI connection"}
           </Button>
         </DialogFooter>
       </DialogContent>

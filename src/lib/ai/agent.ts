@@ -9,7 +9,7 @@ import {
 } from "@/lib/os/fs";
 import { compileTexProject, getPdfPageCount } from "@/lib/os/pdf";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { createProvider, createProviderHeaders } from "./provider";
+import { createProvider } from "./provider";
 
 const AGENT_ID = "resume-tailor" as const;
 const AGENT_MAX_STEPS = 20;
@@ -122,6 +122,7 @@ export function createAgentTools(resumeIdRef: ResumeIdRef) {
 
 export type CreateAgentOptions = {
   apiKey: string;
+  baseURL: string;
   modelId: string;
   resumeIdRef: ResumeIdRef;
   /** System prompt; falls back to default if empty or omitted. */
@@ -131,9 +132,9 @@ export type CreateAgentOptions = {
 export function createAgent(options: CreateAgentOptions) {
   const instructions =
     options.instructions?.trim() || DEFAULT_AGENT_INSTRUCTIONS;
-  const provider = createProvider({ apiKey: options.apiKey.trim() });
+  const provider = createProvider({ apiKey: options.apiKey, baseURL: options.baseURL });
   if (!options.modelId) {
-    throw new Error("Configure your OpenRouter model in Settings.");
+    throw new Error("Configure your AI model in Settings.");
   }
   return new ToolLoopAgent({
     id: AGENT_ID,
@@ -141,7 +142,6 @@ export function createAgent(options: CreateAgentOptions) {
     instructions,
     tools: createAgentTools(options.resumeIdRef),
     stopWhen: stepCountIs(AGENT_MAX_STEPS),
-    headers: createProviderHeaders(),
     timeout: { totalMs: 600_000 },
     maxOutputTokens: 16000,
   });

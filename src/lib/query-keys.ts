@@ -1,17 +1,18 @@
 /**
  * Central query keys for invalidation and prefetch.
  *
- * Usage: openrouter keys — `UserContext`, `useAgentChat`, settings boot
+ * Usage: AI keys — `UserContext`, `useAgentChat`, settings boot
  * (`setQueryData`), model picker (`useQuery`), save/reset (`invalidateQueries`).
  * `resumeDbInit` + `resumes.latest` — `DashboardSidebar`. `messages.byResume` —
  * `TailorChatPanel`. `persona` — `PersonaView`. `instructions` — `InstructionsView` / `useAgentChat`.
  */
 export const queryKeys = {
-  openrouterRoot: ["openrouter"] as const,
-  openrouter: {
-    chatCredentials: () => ["openrouter", "chat-credentials"] as const,
-    apiKeyConfigured: () => ["openrouter", "api-key-configured"] as const,
-    models: () => ["openrouter", "models"] as const,
+  aiRoot: ["ai"] as const,
+  ai: {
+    chatCredentials: () => ["ai", "chat-credentials"] as const,
+    configured: () => ["ai", "configured"] as const,
+    models: (baseURL: string, keyRevision: number) =>
+      ["ai", "models", baseURL, keyRevision] as const,
   },
   resumeDbInit: () => ["fs", "resume-db-init"] as const,
   resumes: {

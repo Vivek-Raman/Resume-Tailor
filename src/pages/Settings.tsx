@@ -4,13 +4,13 @@ import { useNavigate } from "react-router-dom";
 import { AboutSettingsSection } from "@/components/settings/AboutSettingsSection";
 import { ChatsSettingsSection } from "@/components/settings/ChatsSettingsSection";
 import { DebugSettingsSection } from "@/components/settings/DebugSettingsSection";
-import { OpenRouterApiKeySection } from "@/components/settings/OpenRouterApiKeySection";
-import { OpenRouterModelPicker } from "@/components/settings/OpenRouterModelPicker";
+import { AiEndpointSection } from "@/components/settings/AiEndpointSection";
+import { AiModelPicker } from "@/components/settings/AiModelPicker";
 import {
-  OpenRouterSettingsProvider,
-  useOpenRouterSettings,
-} from "@/components/settings/OpenRouterSettingsContext";
-import { ResetOpenRouterDialog } from "@/components/settings/ResetOpenRouterDialog";
+  AiSettingsProvider,
+  useAiSettings,
+} from "@/components/settings/AiSettingsContext";
+import { ResetAiDialog } from "@/components/settings/ResetAiDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 function SettingsInner() {
@@ -24,8 +24,8 @@ function SettingsInner() {
     verifyLoading,
     handleSave,
     setResetDialogOpen,
-    canSubmitOpenRouterSettings,
-  } = useOpenRouterSettings();
+    canSubmitAiSettings,
+  } = useAiSettings();
 
   const showBack =
     typeof window !== "undefined" && window.history.length > 1;
@@ -35,7 +35,7 @@ function SettingsInner() {
 
   return (
     <main className="settings-page text-foreground min-h-svh antialiased">
-      <ResetOpenRouterDialog />
+      <ResetAiDialog />
 
       <div className="mx-auto w-full max-w-xl px-5 py-10 md:px-10 md:py-16">
         <EditorialPageHeader
@@ -73,8 +73,8 @@ function SettingsInner() {
                   <p className="text-muted-foreground text-sm">Loading…</p>
                 ) : null}
 
-                <OpenRouterApiKeySection />
-                <OpenRouterModelPicker />
+                <AiEndpointSection />
+                <AiModelPicker />
 
                 {saveError ? (
                   <p className="text-destructive text-sm">{saveError}</p>
@@ -92,7 +92,7 @@ function SettingsInner() {
                     loading ||
                     saving ||
                     verifyLoading ||
-                    !canSubmitOpenRouterSettings
+                    !canSubmitAiSettings
                   }
                 >
                   {saving ? "Saving…" : "Save"}
@@ -129,8 +129,8 @@ function SettingsInner() {
 
 export function Settings() {
   return (
-    <OpenRouterSettingsProvider>
+    <AiSettingsProvider>
       <SettingsInner />
-    </OpenRouterSettingsProvider>
+    </AiSettingsProvider>
   );
 }

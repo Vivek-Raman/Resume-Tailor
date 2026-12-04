@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip,
@@ -21,11 +22,11 @@ import {
   ModelSelectorName,
   ModelSelectorTrigger,
 } from "@/components/ai-elements/model-selector";
-import { useOpenRouterSettings } from "@/components/settings/OpenRouterSettingsContext";
-import { groupModelsByProvider } from "@/lib/openrouter-models";
+import { useAiSettings } from "@/components/settings/AiSettingsContext";
+import { groupModelsByProvider } from "@/lib/ai-models";
 import { cn } from "@/lib/utils";
 
-export function OpenRouterModelPicker() {
+export function AiModelPicker() {
   const {
     models,
     modelsLoading,
@@ -33,13 +34,15 @@ export function OpenRouterModelPicker() {
     selectedModel,
     setSelectedModel,
     loading,
+    saving,
+    isOpenRouterEndpoint,
     modelPickerOpen,
     handleModelPickerOpenChange,
-  } = useOpenRouterSettings();
+  } = useAiSettings();
   const [freeOnly, setFreeOnly] = useState(false);
   const filteredModels = useMemo(
-    () => (freeOnly ? models.filter((m) => m.isFree) : models),
-    [models, freeOnly],
+    () => (freeOnly && isOpenRouterEndpoint ? models.filter((m) => m.isFree) : models),
+    [models, freeOnly, isOpenRouterEndpoint],
   );
   const grouped = groupModelsByProvider(filteredModels);
   const selectedLabel =
@@ -47,7 +50,21 @@ export function OpenRouterModelPicker() {
 
   return (
     <div className="space-y-2">
-      <Label>Language Model</Label>
+      <Label htmlFor="ai-model">Model ID</Label>
+      <Input
+        id="ai-model"
+        name="modelId"
+        value={selectedModel}
+        onChange={(event) => setSelectedModel(event.target.value)}
+        placeholder="Enter the model ID from your provider"
+        autoCapitalize="none"
+        spellCheck={false}
+        disabled={loading || saving}
+      />
+      <p className="text-muted-foreground text-sm">
+        Enter a model ID or browse available models. Resume tailoring requires
+        a model that supports tool calls.
+      </p>
       <ModelSelector
         open={modelPickerOpen}
         onOpenChange={handleModelPickerOpenChange}
@@ -56,14 +73,14 @@ export function OpenRouterModelPicker() {
           <Button
             type="button"
             variant="outline"
-            disabled={loading}
+            disabled={loading || saving}
             className="w-full justify-between font-normal"
             aria-expanded={modelPickerOpen}
           >
             <span className="truncate text-left">
               {selectedModel
                 ? selectedLabel || selectedModel
-                : "Select a model…"}
+                : "Browse models…"}
             </span>
             <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
           </Button>
@@ -73,7 +90,7 @@ export function OpenRouterModelPicker() {
             placeholder="Search models…"
             disabled={modelsLoading}
             suffix={
-              <Tooltip>
+              isOpenRouterEndpoint ? <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     type="button"
@@ -96,7 +113,7 @@ export function OpenRouterModelPicker() {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">Free models only</TooltipContent>
-              </Tooltip>
+              </Tooltip> : undefined
             }
           />
           <ModelSelectorList>
@@ -119,7 +136,9 @@ export function OpenRouterModelPicker() {
                 </div>
               </div>
             ) : modelsError ? (
-              <ModelSelectorEmpty>{modelsError}</ModelSelectorEmpty>
+              <ModelSelectorEmpty>
+                {modelsError} You can enter a model ID manually.
+              </ModelSelectorEmpty>
             ) : (
               <>
                 <ModelSelectorEmpty>No models match.</ModelSelectorEmpty>

@@ -1,20 +1,14 @@
 import type { LanguageModelV3Text } from "@ai-sdk/provider";
-import {
-  getOpenRouterApiKey,
-  getOpenRouterSelectedModel,
-} from "@/lib/config/store";
+import { getAiSettings } from "@/lib/config/store";
 import dedent from "dedent";
-import { createProvider, createProviderHeaders } from "@/lib/ai/provider";
+import { createProvider } from "@/lib/ai/provider";
 
 export async function extractCompanyName(message: string) {
-  const [apiKey, modelId] = await Promise.all([
-    getOpenRouterApiKey(),
-    getOpenRouterSelectedModel(),
-  ]);
+  const { apiKey, modelId, baseURL } = await getAiSettings();
   if (!modelId) {
-    throw new Error("Configure your OpenRouter model in Settings.");
+    throw new Error("Configure your AI model in Settings.");
   }
-  const provider = createProvider({ apiKey });
+  const provider = createProvider({ apiKey, baseURL });
   const model = provider.chat(modelId);
   const response = await model.doGenerate({
     prompt: [
@@ -37,7 +31,6 @@ export async function extractCompanyName(message: string) {
         ],
       },
     ],
-    headers: createProviderHeaders(),
     maxOutputTokens: 128,
   });
   return (response.content[response.content.length - 1] as LanguageModelV3Text)
