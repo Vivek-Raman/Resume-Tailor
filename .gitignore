@@ -29,3 +29,4 @@ dist-ssr
 template/*.pdf
 
 /release-assets/
+/docs/plans/
