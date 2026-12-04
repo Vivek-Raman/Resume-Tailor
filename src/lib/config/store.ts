@@ -1,3 +1,4 @@
+import { appLifecycle } from "@/lib/app-lifecycle";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import {
   KEY_AI_SETTINGS,
@@ -34,12 +35,14 @@ export async function getAiSettings(): Promise<AiSettings> {
 }
 
 export async function saveAiSettings(settings: AiSettings): Promise<void> {
-  await store.set(KEY_AI_SETTINGS, {
-    baseURL: normalizeBaseURL(settings.baseURL),
-    apiKey: settings.apiKey.trim(),
-    modelId: settings.modelId.trim(),
+  return appLifecycle.work("Saving AI settings", async () => {
+    await store.set(KEY_AI_SETTINGS, {
+      baseURL: normalizeBaseURL(settings.baseURL),
+      apiKey: settings.apiKey.trim(),
+      modelId: settings.modelId.trim(),
   });
   await store.save();
+  });
 }
 
 export async function aiConfigured(): Promise<boolean> {
@@ -47,13 +50,15 @@ export async function aiConfigured(): Promise<boolean> {
 }
 
 export async function resetAiSettings(): Promise<void> {
-  for (const key of [
-    KEY_AI_SETTINGS,
-    KEY_OPENROUTER_API_KEY,
-    KEY_OPENROUTER_API_KEY_CONFIGURED,
-    KEY_OPENROUTER_SELECTED_MODEL,
-  ]) {
-    await store.delete(key);
-  }
-  await store.save();
+  return appLifecycle.work("Resetting AI settings", async () => {
+    for (const key of [
+      KEY_AI_SETTINGS,
+      KEY_OPENROUTER_API_KEY,
+      KEY_OPENROUTER_API_KEY_CONFIGURED,
+      KEY_OPENROUTER_SELECTED_MODEL,
+    ]) {
+      await store.delete(key);
+    }
+    await store.save();
+  });
 }

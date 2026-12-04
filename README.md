@@ -45,3 +45,24 @@ npm test
 npm run build
 cargo check --manifest-path src-tauri/Cargo.toml
 ```
+
+## Application updates
+
+Production desktop builds check for updates after startup and periodically while running.
+Open Settings → About to check manually, review release notes, and download an update.
+Choose **Install and restart** when ready. Resume Tailor saves pending editor changes and
+blocks installation while an AI request or PDF compilation is active. Downloads never
+install automatically.
+
+Existing installations need one manual installation of an updater-enabled version.
+Linux self-updates require AppImage; DEB/RPM users should update through their usual
+installer or package process. Development builds disable update operations.
+
+macOS downloads are ad-hoc signed and not notarized. If macOS reports that a trusted
+GitHub download is damaged, remove quarantine from that installed app and open it again:
+
+```sh
+xattr -dr com.apple.quarantine '/Applications/Resume Tailor.app'
+```
+
+See [the release procedure](docs/releasing.md) for signing setup and release verification.

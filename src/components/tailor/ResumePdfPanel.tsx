@@ -1,3 +1,4 @@
+import { appLifecycle } from "@/lib/app-lifecycle";
 import { save } from "@tauri-apps/plugin-dialog";
 import { readFile, writeFile } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -235,17 +236,19 @@ export function ResumePdfPanel() {
     const resumeId = selectedResume?.id;
     if (resumeId == null) return;
     try {
-      const path = await save({
-        title: "Save tailored resume PDF",
-        defaultPath: `resume-${selectedResume?.company_name?.trim().replace(/[^a-zA-Z0-9_-]+/g, "-") || resumeId}.pdf`,
-        filters: [{ name: "PDF", extensions: ["pdf"] }],
+      await appLifecycle.work("Exporting PDF", async () => {
+        const path = await save({
+          title: "Save tailored resume PDF",
+          defaultPath: `resume-${selectedResume?.company_name?.trim().replace(/[^a-zA-Z0-9_-]+/g, "-") || resumeId}.pdf`,
+          filters: [{ name: "PDF", extensions: ["pdf"] }],
+        });
+        if (path == null) return;
+        const bytes = await readFile(
+          `${APP_DOCS_DIR}/resumes/${resumeId}/main.pdf`,
+        );
+        await writeFile(path, new Uint8Array(bytes));
+        toast.success("PDF saved.");
       });
-      if (path == null) return;
-      const bytes = await readFile(
-        `${APP_DOCS_DIR}/resumes/${resumeId}/main.pdf`,
-      );
-      await writeFile(path, new Uint8Array(bytes));
-      toast.success("PDF saved.");
     } catch (e) {
       notifyError(e instanceof Error ? e.message : String(e));
     }

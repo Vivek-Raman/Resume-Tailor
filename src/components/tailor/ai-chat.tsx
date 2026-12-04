@@ -1,3 +1,4 @@
+import { appLifecycle } from "@/lib/app-lifecycle";
 import {
   Conversation,
   ConversationContent,
@@ -35,7 +36,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isReasoningUIPart, isToolUIPart } from "ai";
 import { MessageSquare } from "lucide-react";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 export function TailorChatPanel() {
@@ -218,6 +219,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
       resumeId: resumeId ?? null,
       initialMessages,
       tailorFreshSessionKey,
+      onFinish: ({ messages }) => persistMessages(messages),
     });
 
   const createResume = useCreateResume();
@@ -232,85 +234,70 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
     job_summary: string;
     company_name: string;
   } | null>(null);
-  const prevStatusRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const prev = prevStatusRef.current;
-    prevStatusRef.current = status;
-    if ((prev !== "streaming" && prev !== "submitted") || (status !== "ready" && status !== "error")) {
-      return;
-    }
-
+  function persistMessages(finishedMessages: TailorUIMessage[]) {
     const id = selectedResume?.id ?? pendingResumeIdRef.current;
     if (id == null) return;
-
     const pendingMeta = pendingResumeMetaRef.current;
     const pendingId = pendingResumeIdRef.current;
-
-    void (async () => {
-      await MessageRepository.saveForResume(id, messages);
-      queryClient.setQueryData(queryKeys.messages.byResume(id), messages);
+    const key = `messages:${id}`;
+    appLifecycle.stage(key, JSON.stringify(finishedMessages), async value => {
+      await MessageRepository.saveForResume(id, JSON.parse(value));
+    });
+    void appLifecycle.flush(key).then(() => {
+      queryClient.setQueryData(queryKeys.messages.byResume(id), finishedMessages);
       if (pendingMeta != null && pendingId != null) {
-        setSelectedResume({
-          id: pendingId,
-          ...pendingMeta,
-        });
+        setSelectedResume({ id: pendingId, ...pendingMeta });
         pendingResumeIdRef.current = null;
         pendingResumeMetaRef.current = null;
         void queryClient.invalidateQueries({ queryKey: ["resumes"] });
       }
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.messages.byResume(id),
-      });
       requestPdfRebuild();
-    })().catch((error) => notifyErrorFromUnknown(error, { duration: Infinity }));
-  }, [
-    status,
-    messages,
-    selectedResume?.id,
-    queryClient,
-    setSelectedResume,
-    requestPdfRebuild,
-  ]);
+    }).catch(error => notifyErrorFromUnknown(error, { duration: Infinity }));
+  }
 
   const handleSubmit = useCallback(
     async (message: PromptInputMessage) => {
       if (!message.text.trim() || pendingFirstMessage || status === "streaming" || status === "submitted") return;
-      clearError();
-      const text = message.text;
-      setInput("");
-      if (messages.length === 0 && resumeId == null && pendingResumeIdRef.current == null) {
-        setPendingFirstMessage(true);
-        try {
-          const companyName = await extractCompanyName(text);
-          const created_at = new Date().toISOString();
-          const newId = await createResume({
-            created_at,
-            job_summary: text,
-            company_name: companyName,
-          });
-          resumeIdRef.current = newId;
-          pendingResumeIdRef.current = newId;
-          pendingResumeMetaRef.current = {
-            created_at,
-            job_summary: text,
-            company_name: companyName,
-          };
-          void queryClient.invalidateQueries({ queryKey: ["resumes"] });
-        } catch (err) {
-          setInput(text);
-          notifyErrorFromUnknown(err, { duration: Infinity });
-          return;
-        } finally {
-          setPendingFirstMessage(false);
-        }
-      }
+      let finish: () => void;
+      try { finish = appLifecycle.begin("Preparing AI request"); }
+      catch (error) { notifyErrorFromUnknown(error); return; }
       try {
-        await sendMessage({ text });
-      } catch (error) {
-        setInput(text);
-        notifyErrorFromUnknown(error);
-      }
+        clearError();
+        const text = message.text;
+        setInput("");
+        if (messages.length === 0 && resumeId == null && pendingResumeIdRef.current == null) {
+          setPendingFirstMessage(true);
+          try {
+            const companyName = await extractCompanyName(text);
+            const created_at = new Date().toISOString();
+            const newId = await createResume({
+              created_at,
+              job_summary: text,
+              company_name: companyName,
+            });
+            resumeIdRef.current = newId;
+            pendingResumeIdRef.current = newId;
+            pendingResumeMetaRef.current = {
+              created_at,
+              job_summary: text,
+              company_name: companyName,
+            };
+            void queryClient.invalidateQueries({ queryKey: ["resumes"] });
+          } catch (err) {
+            setInput(text);
+            notifyErrorFromUnknown(err, { duration: Infinity });
+            return;
+          } finally {
+            setPendingFirstMessage(false);
+          }
+        }
+        try {
+          await sendMessage({ text });
+        } catch (error) {
+          setInput(text);
+          notifyErrorFromUnknown(error);
+        }
+      } finally { finish(); }
     },
     [
       sendMessage,
@@ -368,7 +355,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
 
       {error && <div role="alert" className="bg-destructive/5 space-y-2 rounded-md border border-destructive/25 p-3 text-sm">
         <p>The assistant could not finish its response. Check your connection and AI settings, then try again.</p>
-        <Button size="sm" variant="outline" onClick={() => { clearError(); void regenerate(); }}>Retry response</Button>
+        <Button size="sm" variant="outline" onClick={() => { clearError(); void regenerate().catch(notifyErrorFromUnknown); }}>Retry response</Button>
       </div>}
       {effectiveStatus === "submitted" && <p role="status" className="text-muted-foreground text-xs">{pendingFirstMessage ? "Creating your resume…" : "Waiting for the assistant…"}</p>}
       <div>

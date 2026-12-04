@@ -1,3 +1,4 @@
+import { appLifecycle } from "@/lib/app-lifecycle";
 import { Command, type ChildProcess } from "@tauri-apps/plugin-shell";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -14,7 +15,7 @@ export function compileTexProject(
     ["--outdir", ".", "main.tex"],
     { cwd: texProjectDirectory },
   );
-  return command.execute();
+  return appLifecycle.work("PDF compilation", () => command.execute());
 }
 
 let pdfjsWorkerSrcConfigured = false;

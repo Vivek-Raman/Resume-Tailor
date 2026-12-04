@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>UX audit</title></head><body><div id="root"></div><script>
+const auditParams=new URLSearchParams(location.search);
+window.auditCalls=[];
+window.auditFiles = new Map();
+window.auditFail = '';
+window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(cmd,args,options)=>{
+window.auditCalls.push({cmd,args,options});
+if(window.auditFail && cmd.includes(window.auditFail)) throw new Error('Audit: device storage is unavailable.');
+if(cmd==='plugin:path|resolve_directory')return '/audit/Documents';
+if(cmd==='plugin:path|join')return args.paths.join('/');
+if(cmd==='plugin:store|load')return 1;
+if(cmd==='plugin:store|get')return args.key==='ai_settings' && auditParams.has('configured') ? [{baseURL:'http://localhost:9999/v1',apiKey:'',modelId:'audit-model'},true] : [null,false];
+if(cmd==='plugin:sql|load')return 'audit';
+if(cmd==='plugin:sql|execute')return [0,1];
+if(cmd==='plugin:sql|select')return auditParams.has('resume') && !args.query.includes('messages') ? [{id:1,company_name:'Example Company',created_at:new Date().toISOString(),job_summary:'Software engineer'}] : [];
+if(cmd==='plugin:shell|execute')return {code:1,signal:null,stdout:'',stderr:'Audit LaTeX error: missing document body.'};
+if(cmd==='plugin:fs|exists')return true;
+if(cmd==='plugin:fs|read_dir')return [];
+if(cmd==='plugin:fs|read_text_file')return [...new TextEncoder().encode(window.auditFiles.get(args.path)||(args.path.endsWith('main.tex') ? '\\documentclass{article}\n\\begin{document}\nResume\n\\end{document}' : ''))];
+if(cmd==='plugin:fs|write_text_file'){window.auditFiles.set(decodeURIComponent(options?.headers?.path),new TextDecoder().decode(args));return;}
+return null;
+}};
+history.replaceState(null,'','/dashboard');
+</script><script type="module">import '/@vite/client'; import RefreshRuntime from '/@react-refresh'; RefreshRuntime.injectIntoGlobalHook(window); window.$RefreshReg$=()=>{}; window.$RefreshSig$=()=>type=>type; window.__vite_plugin_react_preamble_installed__=true; await import('/src/main.tsx');</script></body></html>

@@ -50,6 +50,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useUpdates } from "@/context/UpdateContext";
 import { useTickingNow } from "@/hooks/use-ticking-now";
 
 const RESUME_PAGE_SIZE = 20;
@@ -57,6 +58,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 export function DashboardSidebar() {
   const nowMs = useTickingNow();
+  const { state: update } = useUpdates();
   const { isMobile, setOpenMobile } = useSidebar();
   const closeNavigation = () => { if (isMobile) setOpenMobile(false); };
   const queryClient = useQueryClient();
@@ -163,6 +165,7 @@ export function DashboardSidebar() {
         </Button>
       </SidebarHeader>
       <SidebarContent>
+        {update.version && <Button variant="outline" className="mx-2" asChild><Link to="/settings?tab=about" onClick={closeNavigation}>Update {update.version} available</Link></Button>}
         <nav aria-label="Workspace navigation">
         <SidebarGroup>
           <SidebarGroupLabel className="tracking-wide">

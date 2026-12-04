@@ -1,7 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ExternalLink } from "lucide-react";
 
-import packageJson from "../../../package.json";
+import { UpdateSettingsSection } from "./UpdateSettingsSection";
 
 const AUTHOR_SITE = "https://vivekraman.dev?utm_source=resume-tailor";
 
@@ -13,12 +13,13 @@ export function AboutSettingsSection() {
           Resume Tailor
         </p>
         <p className="text-muted-foreground text-sm">
-          Version {packageJson.version}
+          Desktop application
         </p>
       </div>
       <p className="text-muted-foreground text-sm leading-relaxed">
         Tailor your resume to job descriptions with AI assistance. Resume files and conversations are stored on this device.
       </p>
+      <UpdateSettingsSection />
       <div className="space-y-2">
         <p className="text-muted-foreground text-sm font-medium">
           Author

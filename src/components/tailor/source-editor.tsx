@@ -21,6 +21,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
+import { appLifecycle } from "@/lib/app-lifecycle";
+
 const SAVE_DEBOUNCE_MS = 500;
 
 function usePrefersDarkMonacoTheme(): "vs-dark" | "vs" {
@@ -87,7 +89,7 @@ export function SourceEditor({ className }: { className?: string }) {
       if (prevId != null && prevId !== resumeId) {
         try {
           if (textRef.current !== persistedRef.current) {
-            await writeResumeMainTex(prevId, textRef.current);
+            await appLifecycle.flush(resumeMainTexRelativePath(prevId));
             requestPdfRebuild();
           }
         } catch (e) {
@@ -118,10 +120,11 @@ export function SourceEditor({ className }: { className?: string }) {
           }
           return;
         }
-        const content = await readResumeMainTex(resumeId);
+        const persisted = await readResumeMainTex(resumeId);
+        const content = appLifecycle.draft(resumeMainTexRelativePath(resumeId)) ?? persisted;
         if (cancelled) return;
         setText(content);
-        setPersistedText(content);
+        setPersistedText(persisted);
         setLoadState("ready");
         lastLoadedResumeIdRef.current = resumeId;
       } catch (e) {
@@ -146,7 +149,7 @@ export function SourceEditor({ className }: { className?: string }) {
     setSaving(true);
     setSaveError(false);
     try {
-      const write = saveQueue.current.then(() => writeResumeMainTex(resumeId, next));
+      const write = saveQueue.current.then(() => appLifecycle.flush(resumeMainTexRelativePath(resumeId)));
       saveQueue.current = write.catch(() => {});
       await write;
       setPersistedText(next);
@@ -281,7 +284,12 @@ export function SourceEditor({ className }: { className?: string }) {
         >
           <MonacoLatexEditor
             value={text}
-            onChange={setText}
+            onChange={value => {
+              if (resumeId == null) return;
+              appLifecycle.stage(resumeMainTexRelativePath(resumeId), value, next => writeResumeMainTex(resumeId, next));
+              textRef.current = value;
+              setText(value);
+            }}
             theme={theme}
             wordWrapEnabled={wordWrapEnabled}
           />

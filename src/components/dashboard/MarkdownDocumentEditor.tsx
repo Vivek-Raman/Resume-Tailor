@@ -11,8 +11,7 @@ import { initDirectoriesInDocs, ensureTextFileInDocs, readTextFileInDocs, writeT
 import { useSystemTheme } from "@/hooks/use-system-theme";
 import { notifyError } from "@/lib/notify-error";
 
-const drafts = new Map<string, string>();
-const writes = new Map<string, Promise<void>>();
+import { appLifecycle } from "@/lib/app-lifecycle";
 
 const plugins = [
   toolbarPlugin({ toolbarContents: () => <><UndoRedo /><Separator /><BoldItalicUnderlineToggles /><Separator /><BlockTypeSelect /><Separator /><ListsToggle /><Separator /><InsertThematicBreak /></> }),
@@ -34,8 +33,7 @@ export function MarkdownDocumentEditor({ title, description, path, queryKey, ini
   const { data, isPending, isError, refetch } = useQuery({
     queryKey,
     queryFn: async () => {
-      await writes.get(path);
-      if (drafts.has(path)) return drafts.get(path)!;
+      if (appLifecycle.draft(path) !== undefined) return appLifecycle.draft(path)!;
       await initDirectoriesInDocs();
       await ensureTextFileInDocs(path, initialContent);
       return readTextFileInDocs(path);
@@ -43,10 +41,10 @@ export function MarkdownDocumentEditor({ title, description, path, queryKey, ini
     retry: 1,
     refetchOnWindowFocus: false,
   });
-  const [saveState, setSaveState] = useState<"saved" | "pending" | "saving" | "error">(drafts.has(path) ? "pending" : "saved");
-  const pending = useRef<string | null>(drafts.get(path) ?? null);
+  const [saveState, setSaveState] = useState<"saved" | "pending" | "saving" | "error">(appLifecycle.draft(path) !== undefined ? "pending" : "saved");
+  const pending = useRef<string | null>(appLifecycle.draft(path) ?? null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const queue = useRef(writes.get(path) ?? Promise.resolve());
+  const queue = useRef(Promise.resolve());
   const mounted = useRef(true);
   const lastValue = useRef<string | undefined>(undefined);
   if (lastValue.current === undefined && data !== undefined) lastValue.current = data;
@@ -59,9 +57,8 @@ export function MarkdownDocumentEditor({ title, description, path, queryKey, ini
       if (value === null) return;
       if (mounted.current) setSaveState("saving");
       try {
-        await writeTextFileInDocs(path, value);
+        await appLifecycle.flush(path);
         queryClient.setQueryData(queryKey, value);
-        if (drafts.get(path) === value) drafts.delete(path);
         if (pending.current === value) pending.current = null;
         if (mounted.current) setSaveState(pending.current === null ? "saved" : "pending");
       } catch {
@@ -69,7 +66,6 @@ export function MarkdownDocumentEditor({ title, description, path, queryKey, ini
         notifyError(`Could not save ${title.toLowerCase()}. Your latest changes are still in this editor. Try saving again.`);
       }
     });
-    writes.set(path, queue.current);
     return queue.current;
   }, [path, queryClient, queryKey, title]);
   const flushRef = useRef(flush);
@@ -90,9 +86,10 @@ export function MarkdownDocumentEditor({ title, description, path, queryKey, ini
 
   function handleChange(value: string) {
     if (data === undefined || value === lastValue.current) return;
+    appLifecycle.assertEditable();
     lastValue.current = value;
     pending.current = value;
-    drafts.set(path, value);
+    appLifecycle.stage(path, value, next => writeTextFileInDocs(path, next));
     queryClient.setQueryData(queryKey, value);
     setSaveState("pending");
     clearTimeout(timer.current);

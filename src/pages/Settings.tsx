@@ -1,6 +1,6 @@
 import { EditorialPageHeader } from "@/components/EditorialPageHeader";
 import { Button } from "@/components/ui/button";
-import { useNavigate } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { AboutSettingsSection } from "@/components/settings/AboutSettingsSection";
 import { ChatsSettingsSection } from "@/components/settings/ChatsSettingsSection";
 import { DebugSettingsSection } from "@/components/settings/DebugSettingsSection";
@@ -15,6 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 function SettingsInner() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const tab = ["ai", "chats", "debug", "about"].includes(params.get("tab") ?? "") ? params.get("tab")! : "ai";
   const {
     apiKeySaved,
     loading,
@@ -43,13 +45,13 @@ function SettingsInner() {
           onBack={() => navigate("/dashboard")}
         />
 
-        <Tabs defaultValue="ai" className="gap-0">
+        <Tabs value={tab} onValueChange={value => setParams({ tab: value }, { replace: true })} className="gap-0">
           <TabsList
             variant="line"
             className="mb-10 flex w-full max-w-full flex-nowrap justify-between gap-0 rounded-none border-0 border-b border-border/60 bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto"
           >
             <TabsTrigger value="ai" className={tabTriggerClass}>
-              AI
+              AI connection
             </TabsTrigger>
             <TabsTrigger value="chats" className={tabTriggerClass}>
               Chats

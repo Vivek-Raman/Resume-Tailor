@@ -1,3 +1,4 @@
+import { appLifecycle } from "@/lib/app-lifecycle";
 import { useChat } from "@ai-sdk/react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -111,5 +112,10 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     },
   });
 
-  return { ...chat, resumeIdRef };
+  return {
+    ...chat,
+    resumeIdRef,
+    sendMessage: (...args: Parameters<typeof chat.sendMessage>) => appLifecycle.work("AI request", () => chat.sendMessage(...args)),
+    regenerate: (...args: Parameters<typeof chat.regenerate>) => appLifecycle.work("AI request", () => chat.regenerate(...args)),
+  };
 }
