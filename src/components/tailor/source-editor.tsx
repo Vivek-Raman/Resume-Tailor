@@ -15,6 +15,8 @@ import {
   resumeMainTexRelativePath,
   writeResumeMainTex,
 } from "@/lib/os/source";
+import { Button } from "@/components/ui/button";
+import { notifyErrorFromUnknown } from "@/lib/notify-error";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,8 @@ export function SourceEditor({ className }: { className?: string }) {
     "idle" | "loading" | "ready" | "missing" | "error"
   >("idle");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState(false);
+  const saveQueue = useRef(Promise.resolve());
   const [saving, setSaving] = useState(false);
   const [wordWrapEnabled, setWordWrapEnabled] = useState(true);
 
@@ -139,10 +143,16 @@ export function SourceEditor({ className }: { className?: string }) {
     const next = textRef.current;
     if (next === persistedRef.current) return;
     setSaving(true);
+    setSaveError(false);
     try {
-      await writeResumeMainTex(resumeId, next);
+      const write = saveQueue.current.then(() => writeResumeMainTex(resumeId, next));
+      saveQueue.current = write.catch(() => {});
+      await write;
       setPersistedText(next);
       requestPdfRebuild();
+    } catch (error) {
+      setSaveError(true);
+      notifyErrorFromUnknown(error);
     } finally {
       setSaving(false);
     }
@@ -184,8 +194,7 @@ export function SourceEditor({ className }: { className?: string }) {
           className,
         )}
       >
-        Select or create a resume to edit{" "}
-        <code className="text-foreground mx-1 text-xs">main.tex</code>.
+        Start a resume in Chat to edit its LaTeX source here.
       </div>
     );
   }
@@ -249,8 +258,8 @@ export function SourceEditor({ className }: { className?: string }) {
           />
           Wrap text
         </Label>
-        <span className="shrink-0">
-          {saving ? (
+        <span role="status" className="shrink-0">
+          {saveError ? <Button size="sm" variant="outline" onClick={() => void flushSave()}>Try saving again</Button> : saving ? (
             <span>Saving…</span>
           ) : dirty ? (
             <span>Unsaved changes</span>
