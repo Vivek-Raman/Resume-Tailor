@@ -8,6 +8,10 @@ import {
 } from "react";
 
 import type { Resume } from "@/lib/db/resume";
+import type { ReasoningEffort } from "@/lib/ai/settings";
+import type { AiModelEntry } from "@/lib/ai-models";
+
+type TailorModelOverride = { baseURL: string; model: AiModelEntry };
 
 export type DashboardContextValue = {
   currentView: string;
@@ -17,6 +21,10 @@ export type DashboardContextValue = {
   /** Bumps when starting a fresh tailor session so chat remounts with empty state. */
   tailorFreshSessionKey: number;
   startNewTailorSession: () => void;
+  tailorModelOverride: TailorModelOverride | undefined;
+  setTailorModelOverride: (selection: TailorModelOverride | undefined) => void;
+  tailorEffort: ReasoningEffort;
+  setTailorEffort: (effort: ReasoningEffort) => void;
   /** Increments when something (e.g. chat finished) should trigger a PDF rebuild. */
   pdfRebuildNonce: number;
   requestPdfRebuild: () => void;
@@ -30,6 +38,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [currentView, setCurrentView] = useState("");
   const [selectedResume, setSelectedResume] = useState<Resume | null>(null);
   const [tailorFreshSessionKey, setTailorFreshSessionKey] = useState(0);
+  const [tailorModelOverride, setTailorModelOverride] = useState<TailorModelOverride>();
+  const [tailorEffort, setTailorEffort] = useState<ReasoningEffort>("default");
   const [pdfRebuildNonce, setPdfRebuildNonce] = useState(0);
 
   const requestPdfRebuild = useCallback(() => {
@@ -50,6 +60,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       setSelectedResume,
       tailorFreshSessionKey,
       startNewTailorSession,
+      tailorModelOverride,
+      setTailorModelOverride,
+      tailorEffort,
+      setTailorEffort,
       pdfRebuildNonce,
       requestPdfRebuild,
     }),
@@ -59,6 +73,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       tailorFreshSessionKey,
       pdfRebuildNonce,
       startNewTailorSession,
+      tailorModelOverride,
+      tailorEffort,
       requestPdfRebuild,
     ],
   );

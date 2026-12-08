@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { generateText, streamText, tool, stepCountIs, wrapLanguageModel } from "ai";
+import { convertToModelMessages, DirectChatTransport, generateText, streamText, tool, stepCountIs, ToolLoopAgent, wrapLanguageModel } from "ai";
 import { z } from "zod";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 
@@ -22,7 +22,8 @@ registerHooks({
   },
 });
 
-const { createProvider } = await import("../src/lib/ai/provider.ts");
+const { createProvider, reasoningProviderOptions } = await import("../src/lib/ai/provider.ts");
+const { extractCompanyName } = await import("../src/lib/ai/ai-prompt.ts");
 const { resumeVisionFallback, resumeVisionMessage } = await import("../src/lib/ai/resume-vision.ts");
 const { fetchModels, testConnection } = await import("../src/lib/ai-models.ts");
 const { DEFAULT_AI_BASE_URL, normalizeBaseURL, isAiConfigured } =
@@ -128,6 +129,52 @@ test("custom endpoint streams tool calls and accepts tool results on the next st
 
 const pageImage = "iVBORw0KGgo=";
 
+test("composer model and effort reach both providers, including when sending only an image", async (t) => {
+  const baseURLs = [localSettings.baseURL, DEFAULT_AI_BASE_URL];
+  const imageURL = `data:image/png;base64,${pageImage}`;
+  const message = {
+    id: "user-image",
+    role: "user",
+    parts: [{ type: "file", filename: "job.png", mediaType: "image/png", url: imageURL }],
+  };
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    const body = JSON.parse(init.body);
+    const user = body.messages.find((part) => part.role === "user");
+    assert.equal(body.model, "chosen-model");
+    assert.deepEqual(user.content[0], { type: "image_url", image_url: { url: imageURL } });
+    const openRouter = new URL(url).hostname === "openrouter.ai";
+    assert.deepEqual(body.reasoning, openRouter && body.stream ? { effort: "high" } : undefined);
+    assert.equal(body.reasoning_effort, !openRouter && body.stream ? "high" : undefined);
+    requests.push({ openRouter, stream: body.stream === true });
+    return body.stream ? streamResponse([{ role: "assistant", content: "Tailored." }], "stop") : Response.json(completion);
+  });
+
+  for (const baseURL of baseURLs) {
+    const settings = { baseURL, apiKey: "test-key", modelId: "chosen-model" };
+    const company = await extractCompanyName(await convertToModelMessages([message]), settings);
+    assert.equal(company, "Acme");
+    const transport = new DirectChatTransport({
+      agent: new ToolLoopAgent({
+        model: createProvider(settings).chat(settings.modelId),
+        providerOptions: reasoningProviderOptions(baseURL, "high"),
+        maxRetries: 0,
+      }),
+    });
+    const stream = await transport.sendMessages({ messages: [message] });
+    let text = "";
+    for await (const chunk of stream) {
+      if (chunk.type === "text-delta") text += chunk.delta;
+    }
+    assert.equal(text, "Tailored.");
+    assert.equal(reasoningProviderOptions(baseURL, "default"), undefined);
+  }
+  assert.deepEqual(requests, [
+    { openRouter: false, stream: false }, { openRouter: false, stream: true },
+    { openRouter: true, stream: false }, { openRouter: true, stream: true },
+  ]);
+});
+
 test("both chat providers send rendered resume pages as image inputs", async (t) => {
   const settings = [localSettings, { ...localSettings, baseURL: DEFAULT_AI_BASE_URL, apiKey: "router-key" }];
   const requests = [];
@@ -202,13 +249,21 @@ test("OpenRouter keeps its catalog filters, key check, and provider headers", as
     assert.equal(new Headers(init.headers).get("authorization"), "Bearer router-key");
     if (parsed.pathname.endsWith("/models")) {
       assert.equal(parsed.searchParams.get("supported_parameters"), "tools");
-      return Response.json({ data: [{ id: "provider/model", pricing: { prompt: "0", completion: "0" } }] });
+      return Response.json({ data: [{
+        id: "provider/model",
+        pricing: { prompt: "0", completion: "0" },
+        architecture: { input_modalities: ["text", "image"] },
+        supported_parameters: ["tools", "reasoning"],
+      }] });
     }
     if (parsed.pathname.endsWith("/key")) return Response.json({ data: {} });
     assert.equal(new Headers(init.headers).get("x-openrouter-title"), "Resume Tailor");
     return Response.json(completion);
   });
-  assert.equal((await fetchModels(settings))[0].isFree, true);
+  const [model] = await fetchModels(settings);
+  assert.equal(model.isFree, true);
+  assert.equal(model.supportsImages, true);
+  assert.equal(model.supportsReasoning, true);
   await testConnection(settings);
   await generateText({ model: createProvider(settings).chat(settings.modelId), prompt: "Company?", maxRetries: 0 });
   assert.deepEqual(paths, ["/api/v1/models", "/api/v1/key", "/api/v1/chat/completions"]);

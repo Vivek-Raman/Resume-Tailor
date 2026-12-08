@@ -1,5 +1,14 @@
 export const DEFAULT_AI_BASE_URL = "https://openrouter.ai/api/v1";
 
+export const reasoningEffortLabels = {
+  default: "Default",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+} as const;
+
+export type ReasoningEffort = keyof typeof reasoningEffortLabels;
+
 export type AiSettings = {
   baseURL: string;
   apiKey: string;

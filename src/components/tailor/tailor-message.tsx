@@ -184,16 +184,19 @@ export function TailorMessage({ message, streaming }: { message: TailorUIMessage
   const user = message.role === "user";
   const content = message.role === "assistant"
     ? renderAssistantParts(message, streaming)
-    : message.parts.map((part, index) => part.type === "text" && (
-      <MessageResponse key={index}>{part.text}</MessageResponse>
-    ));
+    : message.parts.map((part, index) => {
+      if (part.type === "text") return <MessageResponse key={index}>{part.text}</MessageResponse>;
+      if (part.type === "file" && part.mediaType.startsWith("image/")) {
+        return <img key={index} src={part.url} alt={part.filename || "Attached image"} className="max-h-64 max-w-full rounded-md object-contain" loading="lazy" />;
+      }
+    });
 
   return (
     <Message align={user ? "end" : "start"}>
       <MessageContent className="gap-4">
         {user ? (
           <Bubble align="end" variant="muted" className="max-w-[95%]">
-            <BubbleContent className="px-4 py-3">{content}</BubbleContent>
+            <BubbleContent className="flex flex-col gap-2 px-4 py-3">{content}</BubbleContent>
           </Bubble>
         ) : content}
       </MessageContent>

@@ -15,36 +15,28 @@ import {
 } from "@/lib/os/fs";
 import { queryKeys } from "@/lib/query-keys";
 import { notifyErrorFromUnknown } from "@/lib/notify-error";
-import { getAiSettings } from "@/lib/config/store";
-import { DEFAULT_AI_BASE_URL } from "@/lib/ai/settings";
-import { createAgent, type CreateAgentOptions } from "../lib/ai/agent";
+import type { AiSettings, ReasoningEffort } from "@/lib/ai/settings";
+import { createAgent } from "../lib/ai/agent";
 
 const PROMPT_PATH = "content/prompt.md";
 
 type TailorAgent = ReturnType<typeof createAgent>;
 export type TailorUIMessage = InferAgentUIMessage<TailorAgent>;
 
-export type UseAgentChatOptions = Omit<
-  CreateAgentOptions,
-  "apiKey" | "baseURL" | "modelId" | "resumeIdRef" | "instructions"
-> &
-  Omit<ChatInit<TailorUIMessage>, "transport"> & {
-    experimental_throttle?: number;
-    resume?: boolean;
-    /** When set, scopes the chat instance id for persistence. */
-    resumeId?: number | null;
-    /** Initial messages to hydrate (e.g. from DB). */
-    initialMessages?: TailorUIMessage[];
-    /** When this changes (e.g. new tailor session), agent resume scope resets. */
-    tailorFreshSessionKey?: number;
-  };
+export type UseAgentChatOptions = Omit<ChatInit<TailorUIMessage>, "transport"> & {
+  settings: AiSettings;
+  effort: ReasoningEffort;
+  experimental_throttle?: number;
+  resume?: boolean;
+  /** When set, scopes the chat instance id for persistence. */
+  resumeId?: number | null;
+  /** Initial messages to hydrate (e.g. from DB). */
+  initialMessages?: TailorUIMessage[];
+  /** When this changes (e.g. new tailor session), agent resume scope resets. */
+  tailorFreshSessionKey?: number;
+};
 
-export function useAgentChat(chatOptions?: UseAgentChatOptions) {
-  const { data: creds } = useQuery({
-    queryKey: queryKeys.ai.chatCredentials(),
-    queryFn: getAiSettings,
-  });
-
+export function useAgentChat(chatOptions: UseAgentChatOptions) {
   const { data: instructionsFromFile } = useQuery({
     queryKey: queryKeys.instructions(PROMPT_PATH),
     queryFn: async () => {
@@ -54,13 +46,12 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     },
   });
 
-  const apiKey = creds?.apiKey?.trim();
-  const baseURL = creds?.baseURL ?? DEFAULT_AI_BASE_URL;
-  const modelId = creds?.modelId?.trim();
   const instructions =
     instructionsFromFile?.trim() || DEFAULT_AGENT_INSTRUCTIONS;
 
   const {
+    settings: { apiKey, baseURL, modelId },
+    effort,
     resumeId = null,
     initialMessages = [],
     resume,
@@ -69,7 +60,7 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     messages: messagesFromOptions,
     tailorFreshSessionKey,
     ...restChatOptions
-  } = chatOptions ?? {};
+  } = chatOptions;
 
   const resumeIdRef = useRef(0);
 
@@ -87,14 +78,15 @@ export function useAgentChat(chatOptions?: UseAgentChatOptions) {
     () =>
       new DirectChatTransport({
         agent: createAgent({
-          apiKey: apiKey || "",
+          apiKey,
           baseURL,
-          modelId: modelId || "",
+          modelId,
+          effort,
           resumeIdRef,
           instructions,
         }),
       }),
-    [apiKey, baseURL, modelId, instructions],
+    [apiKey, baseURL, modelId, effort, instructions],
   );
 
   const chatId = resumeId != null ? `tailor-${resumeId}` : "tailor-new";

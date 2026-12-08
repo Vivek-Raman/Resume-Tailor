@@ -5,6 +5,8 @@ export type AiModelEntry = {
   name: string;
   /** True when prompt and completion pricing are both zero on OpenRouter. */
   isFree: boolean;
+  supportsImages?: boolean;
+  supportsReasoning?: boolean;
 };
 
 export async function fetchModels(
@@ -34,15 +36,25 @@ export async function fetchModels(
       id: string;
       name?: string;
       pricing?: { prompt?: string; completion?: string };
+      architecture?: { input_modalities?: string[] };
+      supported_parameters?: string[];
     }>;
   };
   if (!Array.isArray(json.data)) {
     throw new Error("The endpoint did not return a model list. Enter a model ID manually.");
   }
-  return json.data.filter((row) => row && typeof row.id === "string").map((row) => ({
-    id: row.id,
-    name: typeof row.name === "string" ? row.name.trim() || row.id : row.id,
+  return json.data.filter((row) => row && typeof row.id === "string" && row.id.trim()).map((row) => ({
+    id: row.id.trim(),
+    name: (typeof row.name === "string" && row.name.trim()) || row.id.trim(),
     isFree: isFreeModelPricing(row.pricing),
+    ...(Array.isArray(row.architecture?.input_modalities) && {
+      supportsImages: row.architecture.input_modalities.includes("image"),
+    }),
+    ...(Array.isArray(row.supported_parameters) && {
+      supportsReasoning: row.supported_parameters.some((parameter) =>
+        parameter === "reasoning" || parameter === "reasoning_effort",
+      ),
+    }),
   }));
 }
 

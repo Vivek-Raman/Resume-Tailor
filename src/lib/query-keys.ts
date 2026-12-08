@@ -11,6 +11,7 @@ export const queryKeys = {
   ai: {
     chatCredentials: () => ["ai", "chat-credentials"] as const,
     configured: () => ["ai", "configured"] as const,
+    models: (baseURL: string | undefined) => ["ai", "models", baseURL] as const,
   },
   resumeDbInit: () => ["fs", "resume-db-init"] as const,
   resumes: {

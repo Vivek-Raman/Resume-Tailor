@@ -9,8 +9,9 @@ import {
 } from "@/lib/os/fs";
 import { compileTexProject, renderResumePdf } from "@/lib/os/pdf";
 import { readFile } from "@tauri-apps/plugin-fs";
-import { createProvider } from "./provider";
+import { createProvider, reasoningProviderOptions } from "./provider";
 import { resumeVisionFallback, resumeVisionMessage } from "./resume-vision";
+import type { ReasoningEffort } from "./settings";
 
 const AGENT_ID = "resume-tailor" as const;
 const AGENT_MAX_STEPS = 20;
@@ -137,6 +138,7 @@ export type CreateAgentOptions = {
   apiKey: string;
   baseURL: string;
   modelId: string;
+  effort?: ReasoningEffort;
   resumeIdRef: ResumeIdRef;
   /** System prompt; falls back to default if empty or omitted. */
   instructions?: string;
@@ -156,6 +158,7 @@ export function createAgent(options: CreateAgentOptions) {
       model: provider.chat(options.modelId),
       middleware: resumeVisionFallback,
     }),
+    providerOptions: reasoningProviderOptions(options.baseURL, options.effort),
     instructions,
     tools: createAgentTools(options.resumeIdRef),
     toolCallConcurrency: 1,

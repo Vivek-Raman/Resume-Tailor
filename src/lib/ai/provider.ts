@@ -1,11 +1,22 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { isOpenRouter, normalizeBaseURL } from "./settings";
+import type { LanguageModelV4CallOptions } from "@ai-sdk/provider";
+import { isOpenRouter, normalizeBaseURL, type ReasoningEffort } from "./settings";
 
 type CreateProviderOptions = {
   apiKey: string | null;
   baseURL: string;
 };
+
+export function reasoningProviderOptions(
+  baseURL: string,
+  effort: ReasoningEffort | undefined,
+): LanguageModelV4CallOptions["providerOptions"] {
+  if (!effort || effort === "default") return;
+  return isOpenRouter(baseURL)
+    ? { openrouter: { reasoning: { effort } } }
+    : { openaiCompatible: { reasoningEffort: effort } };
+}
 
 export function createProvider({ apiKey, baseURL }: CreateProviderOptions) {
   const trimmedKey = apiKey?.trim() ?? "";
