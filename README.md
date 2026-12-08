@@ -10,9 +10,9 @@ Include the API version path, such as `https://api.example.com/v1`, without
 if authentication is disabled. The server must allow requests from the desktop
 webview through CORS.
 
-You can browse the server's model list or enter a model ID manually. Connection
-testing is optional for servers without a `/models` endpoint. Resume tailoring
-uses streaming Chat Completions and requires a model with tool calling support.
+Enter the model ID listed by your provider. Connection testing is optional for
+servers without a `/models` endpoint. Resume tailoring uses streaming Chat
+Completions and requires a model with tool calling support.
 
 OpenRouter remains the default, and existing saved keys and models still work.
 Changing the base URL clears the key and model fields before saving.

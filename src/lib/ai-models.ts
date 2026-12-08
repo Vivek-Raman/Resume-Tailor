@@ -83,22 +83,3 @@ export async function testConnection(settings: AiSettings, signal?: AbortSignal)
     );
   }
 }
-
-export function groupModelsByProvider(
-  models: AiModelEntry[],
-): { provider: string; models: AiModelEntry[] }[] {
-  const map = new Map<string, AiModelEntry[]>();
-  for (const m of models) {
-    const provider = m.id.includes("/")
-      ? m.id.slice(0, m.id.indexOf("/"))
-      : "other";
-    if (!map.has(provider)) map.set(provider, []);
-    map.get(provider)!.push(m);
-  }
-  for (const list of map.values()) {
-    list.sort((a, b) => a.name.localeCompare(b.name));
-  }
-  return [...map.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([provider, list]) => ({ provider, models: list }));
-}

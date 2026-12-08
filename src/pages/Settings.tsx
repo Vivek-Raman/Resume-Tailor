@@ -5,7 +5,7 @@ import { AboutSettingsSection } from "@/components/settings/AboutSettingsSection
 import { ChatsSettingsSection } from "@/components/settings/ChatsSettingsSection";
 import { DebugSettingsSection } from "@/components/settings/DebugSettingsSection";
 import { AiEndpointSection } from "@/components/settings/AiEndpointSection";
-import { AiModelPicker } from "@/components/settings/AiModelPicker";
+import { AiModelField } from "@/components/settings/AiModelField";
 import {
   AiSettingsProvider,
   useAiSettings,
@@ -75,7 +75,7 @@ function SettingsInner() {
                 ) : null}
 
                 <AiEndpointSection />
-                <AiModelPicker />
+                <AiModelField />
 
                 {saveError ? (
                   <p role="alert" className="text-destructive text-sm">{saveError}</p>

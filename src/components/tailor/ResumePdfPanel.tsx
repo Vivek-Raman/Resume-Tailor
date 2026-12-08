@@ -293,27 +293,29 @@ export function ResumePdfPanel() {
             Rebuild
           </Button>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="h-8 shrink-0"
-                disabled={pdfBusy || selectedResume == null}
-                aria-label="More PDF actions"
-              >
-                <MoreVertical className="size-3.5" aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="h-8 shrink-0"
+                  disabled={pdfBusy || selectedResume == null}
+                  aria-label="More PDF actions"
+                >
+                  <MoreVertical className="size-3.5" aria-hidden />
+                </Button>
+              }
+            />
             <DropdownMenuContent align="end" className="min-w-40">
               <DropdownMenuItem
                 disabled={!resumeHasMainTex}
-                onSelect={() => void revealMainTexInExplorer()}
+                onClick={() => void revealMainTexInExplorer()}
               >
                 <FolderOpen className="size-3.5" aria-hidden />
                 Reveal source
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void openSaveTemplateDialog()}>
+              <DropdownMenuItem onClick={() => void openSaveTemplateDialog()}>
                 <Save className="size-3.5" aria-hidden />
                 Save as template
               </DropdownMenuItem>
@@ -337,7 +339,7 @@ export function ResumePdfPanel() {
             <Label htmlFor="template-file">Template file</Label>
             <Select
               value={selectedTemplate}
-              onValueChange={setSelectedTemplate}
+              onValueChange={(value) => setSelectedTemplate(value ?? "")}
               disabled={templateFiles.length <= 1}
             >
               <SelectTrigger id="template-file" size="sm" className="w-full">

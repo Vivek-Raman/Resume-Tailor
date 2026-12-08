@@ -19,8 +19,8 @@ export function Home() {
           </CardDescription>
         </CardHeader>
         <div className="px-6 pb-6">
-          <Button asChild className="w-full">
-            <Link to="/settings">Settings</Link>
+          <Button nativeButton={false} className="w-full" render={<Link to="/settings" />}>
+            Settings
           </Button>
         </div>
       </Card>
