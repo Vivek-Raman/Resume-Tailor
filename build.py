@@ -5,7 +5,7 @@ Build script for resume-tailor.
 This script:
 1. Downloads the Tectonic binary for the current platform's Tauri target triple.
 2. Places it in src-tauri/bin/ for Tauri to use as a sidecar.
-3. Optionally builds the Tauri application if --build is passed.
+3. Builds the Tauri application unless --prepare-only is passed.
 """
 print("Starting build script...")
 
@@ -25,7 +25,7 @@ ROOT = Path(__file__).parent
 SIDECAR_BIN_DIR = ROOT / "src-tauri" / "bin"
 
 # Tectonic binary download
-TECTONIC_VERSION = "0.16.8"
+TECTONIC_VERSION = "0.17.0"
 TECTONIC_RELEASE_URL = f"https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40{TECTONIC_VERSION}"
 
 def get_target_triple() -> str:
@@ -58,7 +58,8 @@ def get_tectonic_asset_name(target_triple: str) -> str:
         "x86_64-apple-darwin":
         f"tectonic-{TECTONIC_VERSION}-x86_64-apple-darwin.tar.gz",
         "x86_64-unknown-linux-gnu":
-        f"tectonic-{TECTONIC_VERSION}-x86_64-unknown-linux-gnu.tar.gz",
+        # The GNU build requires a newer glibc than our Ubuntu 22.04 runner.
+        f"tectonic-{TECTONIC_VERSION}-x86_64-unknown-linux-musl.tar.gz",
         "aarch64-unknown-linux-gnu":
         f"tectonic-{TECTONIC_VERSION}-aarch64-unknown-linux-musl.tar.gz",
         "x86_64-pc-windows-msvc":
@@ -78,18 +79,28 @@ def get_tectonic_sidecar_name(target_triple: str) -> str:
     return base
 
 
-def download_tectonic(target_triple: str) -> Path:
-    """Download tectonic binary and copy to sidecar directory."""
-    print("\n=== Downloading tectonic binary ===")
-
+def prepare_tectonic(target_triple: str) -> None:
+    """Install the pinned Tectonic release if the sidecar needs refreshing."""
     asset_name = get_tectonic_asset_name(target_triple)
-    url = f"{TECTONIC_RELEASE_URL}/{asset_name}"
     sidecar_name = get_tectonic_sidecar_name(target_triple)
     dest = SIDECAR_BIN_DIR / sidecar_name
 
+    try:
+        installed_version = subprocess.check_output(
+            [str(dest), "--version"], stderr=subprocess.DEVNULL, text=True
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        installed_version = ""
+
+    if installed_version == f"Tectonic {TECTONIC_VERSION}":
+        print(f"+ Using cached Tectonic {TECTONIC_VERSION}: {dest}")
+        return
+
+    SIDECAR_BIN_DIR.mkdir(parents=True, exist_ok=True)
+    url = f"{TECTONIC_RELEASE_URL}/{asset_name}"
     print(f"+ Downloading: {url}")
 
-    with tempfile.TemporaryDirectory() as tmpdir:
+    with tempfile.TemporaryDirectory(dir=SIDECAR_BIN_DIR, prefix="tectonic-") as tmpdir:
         tmppath = Path(tmpdir)
         archive_path = tmppath / asset_name
 
@@ -97,33 +108,26 @@ def download_tectonic(target_triple: str) -> Path:
         urllib.request.urlretrieve(url, archive_path)
         print(f"+ Downloaded to: {archive_path}")
 
-        # Extract the archive
+        # Extract just the sidecar executable.
         if asset_name.endswith(".tar.gz"):
+            binary_path = tmppath / "tectonic"
             with tarfile.open(archive_path, "r:gz") as tar:
-                tar.extractall(tmppath)
-            binary_name = "tectonic"
+                member = tar.getmember(binary_path.name)
+                if not member.isfile():
+                    raise RuntimeError(f"Expected a regular executable in {asset_name}")
+                with tar.extractfile(member) as source, binary_path.open("wb") as output:
+                    shutil.copyfileobj(source, output)
         elif asset_name.endswith(".zip"):
-            with zipfile.ZipFile(archive_path, "r") as zf:
-                zf.extractall(tmppath)
-            binary_name = "tectonic.exe"
+            binary_path = tmppath / "tectonic.exe"
+            with zipfile.ZipFile(archive_path) as archive:
+                archive.extract(binary_path.name, tmppath)
         else:
             raise RuntimeError(f"Unknown archive format: {asset_name}")
 
-        # Find and copy the binary
-        binary_path = tmppath / binary_name
-        if not binary_path.exists():
-            raise FileNotFoundError(
-                f"Binary not found in archive: {binary_path}")
-
-        SIDECAR_BIN_DIR.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(binary_path, dest)
-
-        # Ensure it's executable
-        dest.chmod(0o755)
+        binary_path.chmod(0o755)
+        binary_path.replace(dest)
 
         print(f"+ Copied to: {dest}")
-
-    return dest
 
 
 def run(cmd,
@@ -158,11 +162,7 @@ def main():
         raise RuntimeError(f"Expected {args.expected_target}, detected {target_triple}")
     print(f"+ Target triple: {target_triple}")
 
-    # Download tectonic if binary is missing
-    tectonic_sidecar = SIDECAR_BIN_DIR / get_tectonic_sidecar_name(
-        target_triple)
-    if not tectonic_sidecar.exists():
-        download_tectonic(target_triple)
+    prepare_tectonic(target_triple)
 
     print("\n=== Setup complete ===")
 

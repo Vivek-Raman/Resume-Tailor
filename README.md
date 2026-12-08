@@ -26,17 +26,16 @@ npm install
 npm run dev
 ```
 
-To run the Tauri desktop app, download the platform-specific Tectonic sidecar and start Tauri:
+To run the Tauri desktop app in development, prepare the bundled Tectonic
+compiler and start Tauri:
 
 ```sh
-python3 build.py
-```
-
-The script downloads Tectonic into `src-tauri/bin/` and runs the Tauri build. For iterative desktop development after the sidecar exists, use:
-
-```sh
+python3 build.py --prepare-only
 npm run tauri dev
 ```
+
+`make dev` runs both commands. Sidecar preparation refreshes the compiler when
+the pinned release changes. Run `python3 build.py` to prepare it and build the app.
 
 Production checks:
 
