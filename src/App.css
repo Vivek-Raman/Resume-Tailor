@@ -305,23 +305,7 @@
   }
 }
 
-/* Panel classes apply to the library's inner wrapper. Size the outer panels here. */
-.tailor-panels > [data-panel] > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
 .persona-mdx-root [role="combobox"] {
   background: var(--muted);
   color: var(--foreground);
-}
-
-@container tailor (width < 760px) {
-  .tailor-panels > [data-panel] { flex: 1 1 0 !important; }
-  .tailor-panels:not([data-workspace-tab="preview"]) > [data-panel]:first-child,
-  .tailor-panels[data-workspace-tab="preview"] > [data-panel]:last-child {
-    display: none !important;
-  }
 }

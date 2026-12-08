@@ -264,7 +264,7 @@ export function ResumePdfPanel() {
     <div className="bg-muted/10 flex h-full min-h-0 min-w-0 flex-col">
       <div className="border-border flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
         <span role="status" className="text-muted-foreground truncate text-sm font-medium">
-          {pdfBusy ? "Building PDF…" : numPages ? `PDF preview, ${numPages} ${numPages === 1 ? "page" : "pages"}` : "PDF preview"}
+          {pdfBusy ? "Building PDF…" : numPages ? `${numPages} ${numPages === 1 ? "page" : "pages"}` : null}
         </span>
         <div className="flex shrink-0 items-center gap-1.5">
           <Button
@@ -413,8 +413,11 @@ export function ResumePdfPanel() {
             <Document
               key={`pdf-${selectedResume?.id ?? "none"}-${pdfRebuildNonce}-${pdfViewKey}`}
               file={pdfFile}
+              // Keep PDF loading inside the preview instead of hiding this panel.
+              suspense={false}
               onLoadSuccess={({ numPages: n }) => setNumPages(n)}
               onLoadError={handlePdfLoadError}
+              onSourceError={handlePdfLoadError}
             >
               {numPages != null
                 ? Array.from({ length: numPages }, (_, i) => (
@@ -422,6 +425,8 @@ export function ResumePdfPanel() {
                       key={i + 1}
                       pageNumber={i + 1}
                       width={pageWidth}
+                      onLoadError={handlePdfLoadError}
+                      onRenderError={handlePdfLoadError}
                       className="bg-background mb-3 shadow-sm last:mb-0"
                     />
                   ))
