@@ -1,27 +1,14 @@
 import { appLifecycle } from "@/lib/app-lifecycle";
 import {
-  Conversation,
-  ConversationContent,
-  ConversationEmptyState,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation";
-import {
-  Reasoning,
-  ReasoningContent,
-  ReasoningTrigger,
-} from "@/components/ai-elements/reasoning";
-import { Tool, ToolHeader } from "@/components/ai-elements/tool";
-import {
-  Message,
-  MessageContent,
-  MessageResponse,
-} from "@/components/ai-elements/message";
-import {
-  PromptInput,
-  type PromptInputMessage,
-  PromptInputSubmit,
-  PromptInputTextarea,
-} from "@/components/ai-elements/prompt-input";
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
+import { TailorMessage } from "./tailor-message";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/context/DashboardContext";
 import { useAgentChat, type TailorUIMessage } from "@/hooks/useAgentChat";
@@ -33,9 +20,7 @@ import { isAiConfigured } from "@/lib/ai/settings";
 import { notifyErrorFromUnknown } from "@/lib/notify-error";
 import { queryKeys } from "@/lib/query-keys";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { isReasoningUIPart, isToolUIPart } from "ai";
-import { MessageSquare } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowUpIcon, LoaderCircleIcon, MessageSquare, SquareIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -78,8 +63,8 @@ export function TailorChatPanel() {
         <p className="text-muted-foreground text-sm">
           Configure your AI endpoint and model in Settings before tailoring.
         </p>
-        <Button variant="secondary" className="w-fit" asChild>
-          <Link to="/settings">Open settings</Link>
+        <Button variant="secondary" className="w-fit" nativeButton={false} render={<Link to="/settings" />}>
+          Open settings
         </Button>
       </div>
     );
@@ -109,104 +94,6 @@ type TailorChatInnerProps = {
   initialMessages: TailorUIMessage[];
 };
 
-function renderTailorMessageParts(
-  message: TailorUIMessage,
-  messageIndex: number,
-  messageCount: number,
-  chatStatus: "ready" | "submitted" | "streaming" | "error",
-): ReactNode[] {
-  const isLastMessage = messageIndex === messageCount - 1;
-  const isStreaming = chatStatus === "streaming";
-  const lastPart =
-    message.parts.length === 0
-      ? undefined
-      : message.parts[message.parts.length - 1];
-  const isReasoningStreaming =
-    message.role === "assistant" &&
-    isLastMessage &&
-    isStreaming &&
-    lastPart?.type === "reasoning";
-
-  if (message.role !== "assistant") {
-    return message.parts.flatMap((part, i) => {
-      if (part.type === "text") {
-        return [
-          <MessageResponse key={`${message.id}-${i}`} markdown={false}>
-            {part.text}
-          </MessageResponse>,
-        ];
-      }
-      return [];
-    });
-  }
-
-  const nodes: ReactNode[] = [];
-  let i = 0;
-  while (i < message.parts.length) {
-    const part = message.parts[i];
-
-    if (part.type === "reasoning") {
-      const start = i;
-      const texts: string[] = [];
-      while (i < message.parts.length) {
-        const slice = message.parts[i];
-        if (!isReasoningUIPart(slice)) break;
-        texts.push(slice.text);
-        i++;
-      }
-      const reasoningText = texts.join("\n\n");
-      const blockEndsAtMessageEnd = i === message.parts.length;
-      nodes.push(
-        <Reasoning
-          key={`${message.id}-reasoning-${start}`}
-          className="w-full"
-          isStreaming={Boolean(isReasoningStreaming && blockEndsAtMessageEnd)}
-        >
-          <ReasoningTrigger />
-          <ReasoningContent>{reasoningText}</ReasoningContent>
-        </Reasoning>,
-      );
-      continue;
-    }
-
-    if (isToolUIPart(part)) {
-      const isDynamic = part.type === "dynamic-tool";
-      const header = isDynamic ? (
-        <ToolHeader
-          type="dynamic-tool"
-          state={part.state}
-          toolName={part.toolName}
-          showExpand={false}
-        />
-      ) : (
-        <ToolHeader type={part.type} state={part.state} showExpand={false} />
-      );
-      nodes.push(<Tool key={`${message.id}-tool-${i}`}>{header}</Tool>);
-      i++;
-      continue;
-    }
-
-    if (part.type === "text") {
-      nodes.push(
-        <MessageResponse key={`${message.id}-text-${i}`} markdown>
-          {part.text}
-        </MessageResponse>,
-      );
-      i++;
-      continue;
-    }
-
-    if (part.type === "step-start") {
-      i++;
-      continue;
-    }
-
-    i++;
-  }
-
-  return nodes;
-}
-
 function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
   const {
     tailorFreshSessionKey,
@@ -228,6 +115,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
   const [input, setInput] = useState("");
   const [pendingFirstMessage, setPendingFirstMessage] = useState(false);
 
+  const pendingResumeCreationRef = useRef(false);
   const pendingResumeIdRef = useRef<number | null>(null);
   const pendingResumeMetaRef = useRef<{
     created_at: string;
@@ -256,16 +144,17 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
   }
 
   const handleSubmit = useCallback(
-    async (message: PromptInputMessage) => {
-      if (!message.text.trim() || pendingFirstMessage || status === "streaming" || status === "submitted") return;
+    async (draft: string) => {
+      if (!draft.trim() || pendingResumeCreationRef.current || pendingFirstMessage || status === "streaming" || status === "submitted") return;
       let finish: () => void;
       try { finish = appLifecycle.begin("Preparing AI request"); }
       catch (error) { notifyErrorFromUnknown(error); return; }
       try {
         clearError();
-        const text = message.text;
+        const text = draft.trim();
         setInput("");
         if (messages.length === 0 && resumeId == null && pendingResumeIdRef.current == null) {
+          pendingResumeCreationRef.current = true;
           setPendingFirstMessage(true);
           try {
             const companyName = await extractCompanyName(text);
@@ -288,6 +177,7 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
             notifyErrorFromUnknown(err, { duration: Infinity });
             return;
           } finally {
+            pendingResumeCreationRef.current = false;
             setPendingFirstMessage(false);
           }
         }
@@ -314,44 +204,39 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
 
   const effectiveStatus = pendingFirstMessage ? "submitted" : status;
 
-  const submitDisabled =
-    (status === "ready" || status === "error") && !input.trim();
+  const isGenerating = effectiveStatus === "submitted" || effectiveStatus === "streaming";
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-2 px-5 py-4 md:px-6">
-      <Conversation className="min-h-0 min-w-0 flex-1">
-        <ConversationContent className="px-0">
-          {messages.length === 0 ? (
-            <ConversationEmptyState>
-              <div className="text-muted-foreground">
-                <MessageSquare className="mx-auto size-8" aria-hidden />
-              </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold text-foreground">
-                  Start with the job description
-                </h2>
-                <p className="text-muted-foreground text-sm">
-                  Paste the role and requirements below. The assistant uses your persona to tailor the resume, then you can ask for changes.
-                </p>
-              </div>
-            </ConversationEmptyState>
-          ) : (
-            messages.map((message, messageIndex) => (
-              <Message from={message.role} key={message.id}>
-                <MessageContent>
-                  {renderTailorMessageParts(
-                    message,
-                    messageIndex,
-                    messages.length,
-                    effectiveStatus,
-                  )}
-                </MessageContent>
-              </Message>
-            ))
-          )}
-        </ConversationContent>
-        <ConversationScrollButton />
-      </Conversation>
+      <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+        <MessageScroller>
+          <MessageScrollerViewport>
+            <MessageScrollerContent aria-busy={effectiveStatus === "streaming"}>
+              {messages.length === 0 ? (
+                <div className="m-auto flex max-w-sm flex-col items-center gap-3 p-4 text-center">
+                  <MessageSquare className="size-8 text-muted-foreground" aria-hidden />
+                  <div className="space-y-1">
+                    <h2 className="text-lg font-semibold">Start with the job description</h2>
+                    <p className="text-sm text-muted-foreground">
+                      Paste the role and requirements below. The assistant uses your persona to tailor the resume, then you can ask for changes.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                messages.map((message, index) => (
+                  <MessageScrollerItem key={message.id} messageId={message.id}>
+                    <TailorMessage
+                      message={message}
+                      streaming={effectiveStatus === "streaming" && index === messages.length - 1}
+                    />
+                  </MessageScrollerItem>
+                ))
+              )}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <MessageScrollerButton aria-label="Jump to latest message" />
+        </MessageScroller>
+      </MessageScrollerProvider>
 
       {error && <div role="alert" className="bg-destructive/5 space-y-2 rounded-md border border-destructive/25 p-3 text-sm">
         <p>The assistant could not finish its response. Check your connection and AI settings, then try again.</p>
@@ -359,42 +244,54 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
       </div>}
       {effectiveStatus === "submitted" && <p role="status" className="text-muted-foreground text-xs">{pendingFirstMessage ? "Creating your resume…" : "Waiting for the assistant…"}</p>}
       <div>
-        <PromptInput
-          className="bg-background shadow-none"
-          onSubmit={(msg) => void handleSubmit(msg)}
-        >
-          <PromptInputTextarea
-            aria-label="Message to the tailoring assistant"
-            aria-describedby="chat-submit-help"
-            placeholder={messages.length === 0 ? "Paste a job description…" : "Ask for changes to your resume…"}
-            value={input}
-            rows={5}
-            className="max-h-[35dvh] min-h-28 resize-none"
-            onChange={(e) => setInput(e.currentTarget.value)}
-            onKeyDown={(e) => {
-              if (
-                e.nativeEvent.isComposing ||
-                e.key !== "Enter" ||
-                !(e.metaKey || e.ctrlKey) ||
-                !input.trim() ||
-                (effectiveStatus !== "ready" && effectiveStatus !== "error")
-              ) {
-                return;
-              }
-              e.preventDefault();
-              e.currentTarget.form?.requestSubmit();
-            }}
-          />
-          <PromptInputSubmit
-            disabled={
-              pendingFirstMessage || submitDisabled &&
-              effectiveStatus !== "submitted" &&
-              effectiveStatus !== "streaming"
-            }
-            onStop={() => void stop()}
-            status={effectiveStatus}
-          />
-        </PromptInput>
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          void handleSubmit(input);
+        }}>
+          <InputGroup className="rounded-xl bg-background shadow-none">
+            <InputGroupTextarea
+              aria-label="Message to the tailoring assistant"
+              aria-describedby="chat-submit-help"
+              placeholder={messages.length === 0 ? "Paste a job description…" : "Ask for changes to your resume…"}
+              value={input}
+              rows={5}
+              className="max-h-[35dvh] min-h-28 resize-none"
+              onChange={(e) => setInput(e.currentTarget.value)}
+              onKeyDown={(e) => {
+                if (
+                  e.nativeEvent.isComposing ||
+                  e.key !== "Enter" ||
+                  !(e.metaKey || e.ctrlKey) ||
+                  !input.trim() ||
+                  (effectiveStatus !== "ready" && effectiveStatus !== "error")
+                ) {
+                  return;
+                }
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }}
+            />
+            <InputGroupAddon align="block-end">
+              <InputGroupButton
+                className="ml-auto rounded-full"
+                size="icon-sm"
+                variant="default"
+                type={isGenerating ? "button" : "submit"}
+                disabled={pendingFirstMessage || (!isGenerating && !input.trim())}
+                aria-label={pendingFirstMessage ? "Creating resume" : isGenerating ? "Stop response" : "Send message"}
+                onClick={isGenerating ? () => void stop() : undefined}
+              >
+                {effectiveStatus === "submitted" ? (
+                  <LoaderCircleIcon className="motion-safe:animate-spin" aria-hidden />
+                ) : isGenerating ? (
+                  <SquareIcon aria-hidden />
+                ) : (
+                  <ArrowUpIcon aria-hidden />
+                )}
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
+        </form>
         <p id="chat-submit-help" className="text-muted-foreground mt-2 text-xs">Ctrl+Enter or ⌘+Enter to send. Enter adds a new line.</p>
       </div>
     </div>

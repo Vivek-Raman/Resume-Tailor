@@ -2,7 +2,7 @@
  * Central query keys for invalidation and prefetch.
  *
  * Usage: AI keys — `UserContext`, `useAgentChat`, settings boot
- * (`setQueryData`), model picker (`useQuery`), save/reset (`invalidateQueries`).
+ * (`setQueryData`), save/reset (`invalidateQueries`).
  * `resumeDbInit` + `resumes.latest` — `DashboardSidebar`. `messages.byResume` —
  * `TailorChatPanel`. `persona` — `PersonaView`. `instructions` — `InstructionsView` / `useAgentChat`.
  */
@@ -11,8 +11,6 @@ export const queryKeys = {
   ai: {
     chatCredentials: () => ["ai", "chat-credentials"] as const,
     configured: () => ["ai", "configured"] as const,
-    models: (baseURL: string, keyRevision: number) =>
-      ["ai", "models", baseURL, keyRevision] as const,
   },
   resumeDbInit: () => ["fs", "resume-db-init"] as const,
   resumes: {

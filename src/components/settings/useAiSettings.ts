@@ -1,9 +1,9 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getAiSettings, resetAiSettings, saveAiSettings } from "@/lib/config/store";
 import { queryKeys } from "@/lib/query-keys";
-import { fetchModels, testConnection } from "@/lib/ai-models";
+import { testConnection } from "@/lib/ai-models";
 import {
   DEFAULT_AI_BASE_URL,
   isAiConfigured,
@@ -31,29 +31,17 @@ export function useAiSettingsState() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
-  const [modelPickerOpen, setModelPickerOpen] = useState(false);
-  const [keyRevision, setKeyRevision] = useState(0);
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [connectionVerified, setConnectionVerified] = useState(false);
   const connectionRequest = useRef<AbortController | null>(null);
 
-  let normalizedURL = "";
   let endpointError: string | null = null;
   try {
-    normalizedURL = normalizeBaseURL(settings.baseURL);
+    normalizeBaseURL(settings.baseURL);
   } catch (err) {
     endpointError = err instanceof Error ? err.message : "Invalid API base URL.";
   }
-
-  const modelsQuery = useQuery({
-    queryKey: queryKeys.ai.models(normalizedURL, keyRevision),
-    queryFn: ({ signal }) => fetchModels(settings, signal),
-    enabled: modelPickerOpen && !loading && Boolean(normalizedURL),
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
-  });
 
   useEffect(() => {
     let cancelled = false;
@@ -102,14 +90,12 @@ export function useAiSettingsState() {
       modelId: sameEndpoint ? settings.modelId : "",
     });
     if (!sameEndpoint) setApiKeySaved(false);
-    setKeyRevision((revision) => revision + 1);
   }
 
   function onApiKeyInputChange(value: string) {
     clearFeedback();
     setSettings({ ...settings, apiKey: value });
     setApiKeySaved(false);
-    setKeyRevision((revision) => revision + 1);
   }
 
   async function handleTestConnection() {
@@ -149,7 +135,7 @@ export function useAiSettingsState() {
       if (!isAiConfigured(normalized)) {
         throw new Error(normalized.modelId
           ? "Enter an API key for OpenRouter."
-          : "Enter or select a model ID.");
+          : "Enter a model ID.");
       }
       await saveAiSettings(normalized);
       queryClient.setQueryData(queryKeys.ai.chatCredentials(), normalized);
@@ -172,8 +158,6 @@ export function useAiSettingsState() {
       await resetAiSettings();
       setSettings(emptySettings);
       setApiKeySaved(false);
-      setKeyRevision((revision) => revision + 1);
-      setModelPickerOpen(false);
       queryClient.setQueryData(queryKeys.ai.chatCredentials(), emptySettings);
       queryClient.setQueryData(queryKeys.ai.configured(), false);
       await queryClient.invalidateQueries({ queryKey: queryKeys.aiRoot });
@@ -209,11 +193,6 @@ export function useAiSettingsState() {
     saveMessage,
     resetDialogOpen,
     setResetDialogOpen,
-    models: modelsQuery.data ?? [],
-    modelsLoading: modelPickerOpen && modelsQuery.isFetching,
-    modelsError: modelsQuery.error?.message ?? endpointError,
-    modelPickerOpen,
-    handleModelPickerOpenChange: setModelPickerOpen,
     verifyLoading,
     verifyError,
     connectionVerified,

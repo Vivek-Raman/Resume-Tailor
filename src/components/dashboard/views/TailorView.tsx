@@ -36,12 +36,12 @@ export function TailorView() {
               <TabsTrigger value="source" className="min-w-0 leading-tight whitespace-normal">LaTeX source</TabsTrigger>
             </TabsList>
           </div>
-          <TabsContent forceMount value="preview" className="flex min-h-0 flex-col overflow-hidden data-[state=inactive]:hidden">
+          <TabsContent keepMounted value="preview" className="flex min-h-0 flex-col overflow-hidden data-hidden:hidden">
             <Suspense fallback={<TailorPanelFallback />}>
               <ResumePdfPanel />
             </Suspense>
           </TabsContent>
-          <TabsContent forceMount value="source" className="flex min-h-0 flex-col overflow-hidden data-[state=inactive]:hidden">
+          <TabsContent keepMounted value="source" className="flex min-h-0 flex-col overflow-hidden data-hidden:hidden">
             {sourceOpened && (
               <Suspense fallback={<TailorPanelFallback />}>
                 <SourceEditor key={selectedResume?.id ?? "new"} />

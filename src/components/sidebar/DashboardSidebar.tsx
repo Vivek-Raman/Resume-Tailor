@@ -158,14 +158,12 @@ export function DashboardSidebar() {
           </span>
         </div>
         <SidebarTrigger className="md:hidden" aria-label="Close navigation" />
-        <Button variant="ghost" size="icon" className="shrink-0" asChild>
-          <Link to="/settings" aria-label="Settings">
-            <Settings />
-          </Link>
+        <Button variant="ghost" size="icon" className="shrink-0" nativeButton={false} render={<Link to="/settings" aria-label="Settings" />}>
+          <Settings />
         </Button>
       </SidebarHeader>
       <SidebarContent>
-        {update.version && <Button variant="outline" className="mx-2" asChild><Link to="/settings?tab=about" onClick={closeNavigation}>Update {update.version} available</Link></Button>}
+        {update.version && <Button variant="outline" className="mx-2" nativeButton={false} render={<Link to="/settings?tab=about" onClick={closeNavigation} />}>Update {update.version} available</Button>}
         <nav aria-label="Workspace navigation">
         <SidebarGroup>
           <SidebarGroupLabel className="tracking-wide">
@@ -248,28 +246,30 @@ export function DashboardSidebar() {
                   {resumes.map((r) => (
                     <SidebarMenuItem key={r.id}>
                       <ContextMenu>
-                        <ContextMenuTrigger asChild>
-                          <SidebarMenuButton
-                            type="button"
-                            isActive={currentView === "tailor" && selectedResume?.id === r.id}
-                            className="h-auto min-h-12 pr-8"
-                            title={r.company_name?.trim() || "Untitled resume"}
-                            onClick={() => {
-                              setSelectedResume(r);
-                              setCurrentView("tailor");
-                              closeNavigation();
-                            }}
-                          >
-                            <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                              <span className="w-full truncate">{r.company_name?.trim() || "Untitled resume"}</span>
-                              <span className="text-xs font-normal text-muted-foreground">{formatRelativeToNow(r.created_at, nowMs)}</span>
-                            </span>
-                          </SidebarMenuButton>
-                        </ContextMenuTrigger>
+                        <ContextMenuTrigger
+                          render={
+                            <SidebarMenuButton
+                              type="button"
+                              isActive={currentView === "tailor" && selectedResume?.id === r.id}
+                              className="h-auto min-h-12 pr-8"
+                              title={r.company_name?.trim() || "Untitled resume"}
+                              onClick={() => {
+                                setSelectedResume(r);
+                                setCurrentView("tailor");
+                                closeNavigation();
+                              }}
+                            >
+                              <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                                <span className="w-full truncate">{r.company_name?.trim() || "Untitled resume"}</span>
+                                <span className="text-xs font-normal text-muted-foreground">{formatRelativeToNow(r.created_at, nowMs)}</span>
+                              </span>
+                            </SidebarMenuButton>
+                          }
+                        />
                         <ContextMenuContent>
                           <ContextMenuItem
                             variant="destructive"
-                            onSelect={() => { deleteResume.reset(); setDeleteTarget(r); }}
+                            onClick={() => { deleteResume.reset(); setDeleteTarget(r); }}
                           >
                             Delete resume
                           </ContextMenuItem>
