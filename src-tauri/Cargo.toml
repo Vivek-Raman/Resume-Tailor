@@ -2,7 +2,8 @@
 name = "resume-tailor"
 version = "2.4.0"
 description = "Tailor your resume to job descriptions with AI assistance."
-authors = ["vivekraman.dev"]
+authors = ["Vivek Raman"]
+license = "GPL-3.0-only"
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html

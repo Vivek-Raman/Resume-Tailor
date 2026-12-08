@@ -24,6 +24,8 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "shortDescription": "Tailor your resume to job descriptions with AI assistance.",
+    "longDescription": "Resume Tailor helps you adapt a LaTeX resume to a job description with AI assistance. Edit the LaTeX source, preview the compiled PDF, and save templates for future applications.",
     "externalBin": [
       "bin/tectonic"
     ],
@@ -39,7 +41,10 @@
     ],
     "createUpdaterArtifacts": true,
     "macOS": {
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "files": {
+        "Resources/Credits.rtf": "resources/Credits.rtf"
+      }
     }
   },
   "plugins": {
