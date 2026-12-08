@@ -7,7 +7,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
+import { InputGroup, InputGroupButton, InputGroupTextarea } from "@/components/ui/input-group";
 import { TailorMessage } from "./tailor-message";
 import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/context/DashboardContext";
@@ -207,11 +207,14 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
   const isGenerating = effectiveStatus === "submitted" || effectiveStatus === "streaming";
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-2 px-5 py-4 md:px-6">
+    <div className="flex h-full min-h-0 min-w-0 flex-col gap-4 py-5 pe-2">
       <MessageScrollerProvider autoScroll defaultScrollPosition="end">
         <MessageScroller>
           <MessageScrollerViewport>
-            <MessageScrollerContent aria-busy={effectiveStatus === "streaming"}>
+            <MessageScrollerContent
+              className="gap-7 px-5 pt-1 pb-2 md:gap-8 md:px-6"
+              aria-busy={effectiveStatus === "streaming"}
+            >
               {messages.length === 0 ? (
                 <div className="m-auto flex max-w-sm flex-col items-center gap-3 p-4 text-center">
                   <MessageSquare className="size-8 text-muted-foreground" aria-hidden />
@@ -238,61 +241,51 @@ function TailorChatInner({ resumeId, initialMessages }: TailorChatInnerProps) {
         </MessageScroller>
       </MessageScrollerProvider>
 
-      {error && <div role="alert" className="bg-destructive/5 space-y-2 rounded-md border border-destructive/25 p-3 text-sm">
-        <p>The assistant could not finish its response. Check your connection and AI settings, then try again.</p>
-        <Button size="sm" variant="outline" onClick={() => { clearError(); void regenerate().catch(notifyErrorFromUnknown); }}>Retry response</Button>
-      </div>}
-      {effectiveStatus === "submitted" && <p role="status" className="text-muted-foreground text-xs">{pendingFirstMessage ? "Creating your resume…" : "Waiting for the assistant…"}</p>}
-      <div>
+      <div className="flex shrink-0 flex-col gap-3 px-5 md:px-6">
+        {error && <div role="alert" className="bg-destructive/5 space-y-2 rounded-md border border-destructive/25 p-3 text-sm">
+          <p>The assistant could not finish its response. Check your connection and AI settings, then try again.</p>
+          <Button size="sm" variant="outline" onClick={() => { clearError(); void regenerate().catch(notifyErrorFromUnknown); }}>Retry response</Button>
+        </div>}
+        {effectiveStatus === "submitted" && <p role="status" className="text-muted-foreground text-xs">{pendingFirstMessage ? "Creating your resume…" : "Waiting for the assistant…"}</p>}
         <form onSubmit={(event) => {
           event.preventDefault();
           void handleSubmit(input);
         }}>
-          <InputGroup className="rounded-xl bg-background shadow-none">
+          <InputGroup className="gap-1 rounded-xl bg-background p-2 shadow-none">
             <InputGroupTextarea
               aria-label="Message to the tailoring assistant"
-              aria-describedby="chat-submit-help"
               placeholder={messages.length === 0 ? "Paste a job description…" : "Ask for changes to your resume…"}
               value={input}
-              rows={5}
-              className="max-h-[35dvh] min-h-28 resize-none"
+              rows={1}
+              className="max-h-[35dvh] min-h-8 min-w-0 px-2 py-1.5"
               onChange={(e) => setInput(e.currentTarget.value)}
               onKeyDown={(e) => {
-                if (
-                  e.nativeEvent.isComposing ||
-                  e.key !== "Enter" ||
-                  !(e.metaKey || e.ctrlKey) ||
-                  !input.trim() ||
-                  (effectiveStatus !== "ready" && effectiveStatus !== "error")
-                ) {
-                  return;
-                }
+                if (e.key !== "Enter" || e.shiftKey) return;
+                // WebKit can clear isComposing before the IME confirmation keydown.
+                if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
                 e.preventDefault();
-                e.currentTarget.form?.requestSubmit();
+                if (!e.repeat) e.currentTarget.form?.requestSubmit();
               }}
             />
-            <InputGroupAddon align="block-end">
-              <InputGroupButton
-                className="ml-auto rounded-full"
-                size="icon-sm"
-                variant="default"
-                type={isGenerating ? "button" : "submit"}
-                disabled={pendingFirstMessage || (!isGenerating && !input.trim())}
-                aria-label={pendingFirstMessage ? "Creating resume" : isGenerating ? "Stop response" : "Send message"}
-                onClick={isGenerating ? () => void stop() : undefined}
-              >
-                {effectiveStatus === "submitted" ? (
-                  <LoaderCircleIcon className="motion-safe:animate-spin" aria-hidden />
-                ) : isGenerating ? (
-                  <SquareIcon aria-hidden />
-                ) : (
-                  <ArrowUpIcon aria-hidden />
-                )}
-              </InputGroupButton>
-            </InputGroupAddon>
+            <InputGroupButton
+              className="shrink-0 self-end rounded-full"
+              size="icon-sm"
+              variant="default"
+              type={isGenerating ? "button" : "submit"}
+              disabled={pendingFirstMessage || (!isGenerating && !input.trim())}
+              aria-label={pendingFirstMessage ? "Creating resume" : isGenerating ? "Stop response" : "Send message"}
+              onClick={isGenerating ? () => void stop() : undefined}
+            >
+              {effectiveStatus === "submitted" ? (
+                <LoaderCircleIcon className="motion-safe:animate-spin" aria-hidden />
+              ) : isGenerating ? (
+                <SquareIcon aria-hidden />
+              ) : (
+                <ArrowUpIcon aria-hidden />
+              )}
+            </InputGroupButton>
           </InputGroup>
         </form>
-        <p id="chat-submit-help" className="text-muted-foreground mt-2 text-xs">Ctrl+Enter or ⌘+Enter to send. Enter adds a new line.</p>
       </div>
     </div>
   );

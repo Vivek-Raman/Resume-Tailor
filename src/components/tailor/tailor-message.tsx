@@ -190,10 +190,10 @@ export function TailorMessage({ message, streaming }: { message: TailorUIMessage
 
   return (
     <Message align={user ? "end" : "start"}>
-      <MessageContent>
+      <MessageContent className="gap-4">
         {user ? (
           <Bubble align="end" variant="muted" className="max-w-[95%]">
-            <BubbleContent>{content}</BubbleContent>
+            <BubbleContent className="px-4 py-3">{content}</BubbleContent>
           </Bubble>
         ) : content}
       </MessageContent>

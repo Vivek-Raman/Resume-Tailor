@@ -147,7 +147,7 @@ export function DashboardSidebar() {
 
   return (
     <Sidebar collapsible="offcanvas">
-      <SidebarHeader className="flex min-w-0 w-full flex-row items-center gap-2">
+      <SidebarHeader className="flex min-w-0 w-full flex-row items-center gap-2 md:ps-10">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <button type="button" className="editorial-title min-w-0 flex-1 truncate text-left text-base leading-tight" onClick={() => { setCurrentView(""); closeNavigation(); }}>Resume Tailor</button>
           <span

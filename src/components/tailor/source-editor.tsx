@@ -1,6 +1,8 @@
 "use client";
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { RotateCcw, WrapText } from "lucide-react";
 
 const MonacoLatexEditor = lazy(() =>
   import("@/components/tailor/monaco-latex-editor").then((m) => ({
@@ -42,7 +44,7 @@ function usePrefersDarkMonacoTheme(): "vs-dark" | "vs" {
   return dark ? "vs-dark" : "vs";
 }
 
-export function SourceEditor({ className }: { className?: string }) {
+export function SourceEditor({ className, toolbar }: { className?: string; toolbar: HTMLDivElement | null }) {
   const { selectedResume, requestPdfRebuild } = useDashboard();
   const resumeId = selectedResume?.id ?? null;
   const theme = usePrefersDarkMonacoTheme();
@@ -248,32 +250,36 @@ export function SourceEditor({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex min-h-0 min-w-0 flex-1 flex-col gap-1 px-2 pb-2 pt-1 md:px-3",
+        "flex min-h-0 min-w-0 flex-1 flex-col p-2 md:p-3",
         className,
       )}
     >
-      <div className="text-muted-foreground flex min-h-5 items-center justify-between gap-3 px-1 text-xs tabular-nums">
-        <Label
-          htmlFor="source-editor-word-wrap"
-          className="flex cursor-pointer items-center gap-2 font-normal"
-        >
-          <Checkbox
-            id="source-editor-word-wrap"
-            checked={wordWrapEnabled}
-            onCheckedChange={(c) => setWordWrapEnabled(c === true)}
-          />
-          Wrap text
-        </Label>
-        <span role="status" className="shrink-0">
-          {saveError ? <Button size="sm" variant="outline" onClick={() => void flushSave()}>Try saving again</Button> : saving ? (
-            <span>Saving…</span>
-          ) : dirty ? (
-            <span>Unsaved changes</span>
-          ) : (
-            <span>Saved</span>
+      {toolbar && loadState === "ready" && createPortal(
+        <>
+          <span role="status" className="text-muted-foreground sr-only whitespace-nowrap text-xs @[22rem]/resume:not-sr-only">
+            {saveError ? "Changes not saved" : saving ? "Saving…" : dirty ? "Unsaved changes" : "Saved"}
+          </span>
+          {saveError && (
+            <Button size="icon-sm" variant="outline" aria-label="Retry save" title="Retry save" onClick={() => void flushSave()}>
+              <RotateCcw aria-hidden />
+            </Button>
           )}
-        </span>
-      </div>
+          <Label
+            htmlFor="source-editor-word-wrap"
+            className="text-muted-foreground flex min-h-8 cursor-pointer items-center gap-1.5 px-1 text-xs font-normal whitespace-nowrap"
+            title="Wrap text"
+          >
+            <Checkbox
+              id="source-editor-word-wrap"
+              checked={wordWrapEnabled}
+              onCheckedChange={(checked) => setWordWrapEnabled(checked === true)}
+            />
+            <WrapText className="size-4 @[18rem]/resume:hidden" aria-hidden />
+            <span className="sr-only @[18rem]/resume:not-sr-only">Wrap text</span>
+          </Label>
+        </>,
+        toolbar,
+      )}
       <div className="border-border/60 relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-md border">
         <Suspense
           fallback={

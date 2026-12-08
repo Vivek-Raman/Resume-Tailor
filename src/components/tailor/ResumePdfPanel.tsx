@@ -3,6 +3,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { readFile, writeFile } from "@tauri-apps/plugin-fs";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import pdfjsWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { toast } from "sonner";
@@ -55,7 +56,7 @@ import {
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
-export function ResumePdfPanel() {
+export function ResumePdfPanel({ toolbar }: { toolbar: HTMLDivElement | null }) {
   const { selectedResume, pdfRebuildNonce } = useDashboard();
   const compileTex = useCompileTex();
   const [pdfData, setPdfData] = useState<Uint8Array | null>(null);
@@ -262,35 +263,23 @@ export function ResumePdfPanel() {
 
   return (
     <div className="bg-muted/10 flex h-full min-h-0 min-w-0 flex-col">
-      <div className="border-border flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-        <span role="status" className="text-muted-foreground truncate text-sm font-medium">
-          {pdfBusy ? "Building PDF…" : numPages ? `${numPages} ${numPages === 1 ? "page" : "pages"}` : null}
-        </span>
-        <div className="flex shrink-0 items-center gap-1.5">
+      {toolbar && selectedResume != null && createPortal(
+        <>
+          <span role="status" className="text-muted-foreground sr-only whitespace-nowrap text-xs @[22rem]/resume:not-sr-only">
+            {pdfBusy ? "Updating PDF…" : numPages ? `${numPages} ${numPages === 1 ? "page" : "pages"}` : null}
+          </span>
           <Button
             type="button"
             variant="secondary"
             size="sm"
-            className="h-8 gap-1.5"
-            disabled={pdfBusy || selectedResume == null || pdfData == null || Boolean(pdfError)}
+            className="w-8 has-[>svg]:px-0 @[18rem]/resume:w-auto @[18rem]/resume:has-[>svg]:px-2.5"
+            aria-label="Download PDF"
+            title="Download PDF"
+            disabled={pdfBusy || pdfData == null || Boolean(pdfError)}
             onClick={() => void downloadPdf()}
           >
             <Download className="size-3.5" aria-hidden />
-            Download
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-8 gap-1.5"
-            disabled={pdfBusy || selectedResume == null}
-            onClick={() => void rebuildPdf()}
-          >
-            <RefreshCw
-              className={`size-3.5 ${pdfBusy ? "animate-spin" : ""}`}
-              aria-hidden
-            />
-            Rebuild
+            <span className="hidden @[18rem]/resume:inline">Download</span>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -299,8 +288,6 @@ export function ResumePdfPanel() {
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="h-8 shrink-0"
-                  disabled={pdfBusy || selectedResume == null}
                   aria-label="More PDF actions"
                 >
                   <MoreVertical className="size-3.5" aria-hidden />
@@ -308,21 +295,26 @@ export function ResumePdfPanel() {
               }
             />
             <DropdownMenuContent align="end" className="min-w-40">
+              <DropdownMenuItem disabled={pdfBusy} onClick={() => void rebuildPdf()}>
+                <RefreshCw className="size-3.5" aria-hidden />
+                Rebuild PDF
+              </DropdownMenuItem>
               <DropdownMenuItem
-                disabled={!resumeHasMainTex}
+                disabled={pdfBusy || !resumeHasMainTex}
                 onClick={() => void revealMainTexInExplorer()}
               >
                 <FolderOpen className="size-3.5" aria-hidden />
                 Reveal source
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void openSaveTemplateDialog()}>
+              <DropdownMenuItem disabled={pdfBusy} onClick={() => void openSaveTemplateDialog()}>
                 <Save className="size-3.5" aria-hidden />
                 Save as template
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      </div>
+        </>,
+        toolbar,
+      )}
 
       <Dialog open={saveTemplateOpen} onOpenChange={(open) => { if (!saveTemplateBusy) setSaveTemplateOpen(open); }}>
         <DialogContent showCloseButton={!saveTemplateBusy}>
@@ -437,8 +429,7 @@ export function ResumePdfPanel() {
           </div>
         ) : (
           <div className="text-muted-foreground absolute inset-0 flex items-center justify-center px-4 text-center text-sm">
-            No preview yet. Add main.tex to this resume&apos;s folder and
-            rebuild.
+            No preview yet. Ask the assistant to create your resume, or add LaTeX in Source.
           </div>
         )}
       </div>
