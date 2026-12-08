@@ -27,10 +27,35 @@ function ensurePdfjsWorker() {
   }
 }
 
-/** Loads the PDF in memory long enough to read {@link PDFDocumentProxy.numPages}. */
-export async function getPdfPageCount(data: Uint8Array): Promise<number> {
+export async function renderResumePdf(data: Uint8Array) {
   ensurePdfjsWorker();
   const loadingTask = getDocument({ data });
-  const pdf = await loadingTask.promise;
-  return pdf.numPages;
+  try {
+    const pdf = await loadingTask.promise;
+    const pageImages: string[] = [];
+    const canvas = document.createElement("canvas");
+    try {
+      // A valid resume has one page. Include the first overflow page when present.
+      for (let number = 1; number <= Math.min(pdf.numPages, 2); number++) {
+        const page = await pdf.getPage(number);
+        const { width, height } = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({
+          scale: Math.min(2, 1800 / Math.max(width, height)),
+        });
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        await page.render({ canvas, viewport }).promise;
+        const pngBase64 = canvas.toDataURL("image/png").split(",")[1];
+        if (!pngBase64) throw new Error(`Could not encode PDF page ${number} as PNG`);
+        pageImages.push(pngBase64);
+      }
+    } catch (error) {
+      console.warn("Could not render resume PDF for visual review", error);
+    } finally {
+      canvas.width = canvas.height = 0;
+    }
+    return { pageCount: pdf.numPages, pageImages };
+  } finally {
+    await loadingTask.destroy();
+  }
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
-import { generateText, streamText, tool, stepCountIs } from "ai";
+import { generateText, streamText, tool, stepCountIs, wrapLanguageModel } from "ai";
 import { z } from "zod";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 
@@ -23,6 +23,7 @@ registerHooks({
 });
 
 const { createProvider } = await import("../src/lib/ai/provider.ts");
+const { resumeVisionFallback, resumeVisionMessage } = await import("../src/lib/ai/resume-vision.ts");
 const { fetchModels, testConnection } = await import("../src/lib/ai-models.ts");
 const { DEFAULT_AI_BASE_URL, normalizeBaseURL, isAiConfigured } =
   await import("../src/lib/ai/settings.ts");
@@ -123,6 +124,56 @@ test("custom endpoint streams tool calls and accepts tool results on the next st
   assert.equal(text, "Updated resume.");
   assert.equal(requests, 2);
   assert.equal(executions, 1);
+});
+
+const pageImage = "iVBORw0KGgo=";
+
+test("both chat providers send rendered resume pages as image inputs", async (t) => {
+  const settings = [localSettings, { ...localSettings, baseURL: DEFAULT_AI_BASE_URL, apiKey: "router-key" }];
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests.push(new URL(url).host);
+    const { messages } = JSON.parse(init.body);
+    assert.equal(messages[0].role, "user");
+    assert.match(messages[0].content[0].text, /one or two words/);
+    assert.deepEqual(messages[0].content[1], {
+      type: "image_url",
+      image_url: { url: `data:image/png;base64,${pageImage}` },
+    });
+    return Response.json(completion);
+  });
+  for (const config of settings) {
+    await generateText({
+      model: createProvider(config).chat(config.modelId),
+      messages: [resumeVisionMessage([pageImage])],
+      maxRetries: 0,
+    });
+  }
+  assert.deepEqual(requests, ["localhost:1234", "openrouter.ai"]);
+});
+
+test("a text-only endpoint can finish the compile review with an explicit layout limitation", async (t) => {
+  let requests = 0;
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const { messages } = JSON.parse(init.body);
+    if (++requests === 1) {
+      assert.equal(messages[0].content[1].type, "image_url");
+      return Response.json({ error: { message: "This model does not support image input." } }, { status: 400 });
+    }
+    assert.match(messages[0].content, /could not check the layout visually/);
+    assert.doesNotMatch(init.body, /image_url/);
+    return streamResponse([{ role: "assistant", content: "Compiled. Visual review unavailable." }], "stop");
+  });
+  const result = streamText({
+    model: wrapLanguageModel({
+      model: createProvider(localSettings).chat(localSettings.modelId),
+      middleware: resumeVisionFallback,
+    }),
+    messages: [resumeVisionMessage([pageImage])],
+    maxRetries: 0,
+  });
+  assert.equal(await result.text, "Compiled. Visual review unavailable.");
+  assert.equal(requests, 2);
 });
 
 test("model discovery uses custom URL and key without OpenRouter filters", async (t) => {

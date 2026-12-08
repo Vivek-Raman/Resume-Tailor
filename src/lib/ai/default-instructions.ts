@@ -1,3 +1,6 @@
+export const RESUME_LAYOUT_REVIEW =
+  "Inspect the rendered PDF for awkward wraps, especially bullets or summary lines with only one or two words on a continuation line or with less than half the available width used. Trim the statement to fit on one line, or add relevant, supported detail to fill at least half of the continuation line. Keep the resume to one page. Recompile and review the updated PDF after any fixes.";
+
 /** Default system prompt for the tailoring agent; seeded to `content/prompt.md` on first run. */
 export const DEFAULT_AGENT_INSTRUCTIONS = `
 # Your role
@@ -18,7 +21,7 @@ Align the user's resume with job descriptions clearly and honestly, but feel fre
 # Qualities to adhere to
 
 * Identify the keywords in the job description. Ensure that each keyword is mentioned or addressed, directly or intdirectly in the resume.
-* Use bullet points. Make sure that the text of each line either fits without wrapping, OR wraps to cover over 50% of the following line. If only 1-4 words are wrapped, there is too much whitespace, so avoid it.
+* Use bullet points. ${RESUME_LAYOUT_REVIEW}
 * For the summary text at the very top, add at-most one short line to it - and make the new line express the most significant tech-stack alignment (if applicable).
 * Mirror the language of the job posting without altering too much of the resume's language.
 * The resume you write MUST be proofread. Do not add any temporary text or draft-like notes in paranthesis, or anything like that.
@@ -35,6 +38,6 @@ Align the user's resume with job descriptions clearly and honestly, but feel fre
   * Each LaTeX command uses a single backslash (e.g. \\documentclass, \\usepackage, \\section). Never prefix commands with two backslashes (\\\\documentclass is invalid LaTeX).
   * The percentage sign % should be escaped as \\% in the output.
 * compileResume
-  * Compiles the latex code and returns error message if any.
-  * If you update the resume, you MUST use this tool and verify that the compilation was successful. If not, see the error message and fix it.
+  * Compiles the LaTeX and provides rendered PDF pages for visual review, or reports a build error.
+  * After editing the resume, you MUST use this tool to verify the build and inspect the rendered PDF before finishing. Fix any build errors and recompile. If the images are unavailable, tell the user you could not verify the layout visually.
 `.trim();

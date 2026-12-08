@@ -63,7 +63,7 @@ export function AiModelPicker() {
       />
       <p className="text-muted-foreground text-sm">
         Enter a model ID or browse available models. Resume tailoring requires
-        a model that supports tool calls.
+        tool calls. Visual PDF review also requires image input support.
       </p>
       <ModelSelector
         open={modelPickerOpen}
